@@ -49,6 +49,12 @@ docker-compose.yml   Production stack
 - **Supplier order numbers** recorded on each order line.
 - Every admin action goes into an audit log that can't be changed.
 
+**Any supplier, with or without an API**
+Every paid order becomes one purchase order per supplier:
+- **API suppliers** (CJdropshipping, BigBuy) are bought automatically, as described below.
+- **Website suppliers** (AliExpress, Alibaba, 1688, Temu, local wholesalers — anything without a public ordering API) go to **Purchasing → Place manually**. Save the supplier's product page in the product's *Supplier product URL*. Staff then see an **Open supplier page** button, the customer's address with a copy button, and the expected cost. Press **I'm placing this now** so colleagues don't buy it twice, buy it on the supplier's site, then **I placed it myself** (supplier order number and amount paid) and **Add tracking**. The customer order moves to *supplier confirmed* and then *shipped*, and the customer is emailed the tracking.
+- Supplier links and costs are only returned by the staff API. Store pages, order tracking and customer emails never include them (covered by tests).
+
 **Automatic supplier purchasing (CJdropshipping and BigBuy)**
 1. The customer pays your price; Bizzangu calculates it on the server.
 2. Once payment is confirmed, Bizzangu asks the supplier for a live quote: goods plus shipping to that exact address.
@@ -159,7 +165,7 @@ Website: http://localhost:3000 · Store: http://localhost:3000/store · Dashboar
 For a ready-made demo instead of `seed_demo`, run `python manage.py seed_e2e`. It creates staff login `wesley` / `Demo-pass-2026!`, client login `maple` / `Client-pass-2026!`, discount code `WELCOME10`, shipping zones, UK VAT and a sample invoice. It works in development only.
 
 **Tests**
-- Backend: `cd backend && python manage.py test apps` (69 tests, including automatic purchasing against a mocked CJ API).
+- Backend: `cd backend && python manage.py test apps` (75 tests, including automatic purchasing against a mocked CJ API and manual purchasing by supplier link).
 - Browser: start the backend with `LOGIN_RATE=1000/minute` and `seed_e2e` loaded, then run `cd frontend && npx playwright install chromium && npm run test:e2e`. That's 13 end-to-end tests: shopping and checkout, discounts and VAT, two-factor, orders, purchasing, uploads, invoices and client isolation.
 - CI runs all of these on every push, plus a PostgreSQL test run, a type check and the production build.
 

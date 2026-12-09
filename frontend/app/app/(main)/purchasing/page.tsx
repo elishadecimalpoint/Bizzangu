@@ -9,7 +9,7 @@ import { api, dateTime, money } from "@/lib/api";
 import { appHref } from "@/lib/urls";
 
 const TABS: [string, string][] = [["attention", "Needs attention"], ["manual", "Place manually"], ["active", "In progress"], ["shipped", "Shipped"], ["all", "All"]];
-const FILTER: Record<string, string> = { attention: "status=needs_review", manual: "status=manual", active: "status__in=pending,placing,placed,paid,failed", shipped: "status=shipped", all: "" };
+const FILTER: Record<string, string> = { attention: "status=needs_review", manual: "queue=manual", active: "status__in=pending,placing,placed,paid,failed", shipped: "status=shipped", all: "" };
 const COLORS: Record<string, string> = { needs_review: "urgent", manual: "pending", pending: "processing", placing: "processing", placed: "sent", paid: "paid", shipped: "shipped", failed: "error", cancelled: "cancelled" };
 
 export default function Purchasing() {
@@ -19,8 +19,8 @@ export default function Purchasing() {
   const q = tab === "active" ? "" : FILTER[tab];
   const list = useList(`/api/purchase-orders/?${clientQs}${q}${tab === "active" ? "" : ""}&ordering=-created_at`, [tab]);
   const attention = useList(`/api/purchase-orders/?${clientQs}status=needs_review&page_size=1`);
-  const manual = useList(`/api/purchase-orders/?${clientQs}status=manual&page_size=1`);
-  const rows = tab === "active" ? list.results.filter((r: any) => ["pending", "placing", "placed", "paid", "failed"].includes(r.status)) : list.results;
+  const manual = useList(`/api/purchase-orders/?${clientQs}queue=manual&page_size=1`);
+  const rows = tab === "active" ? list.results.filter((r: any) => ["pending", "placing", "placed", "paid", "failed"].includes(r.status) && !(r.status === "placing" && !r.automatic)) : list.results;
   const canWrite = !!me && ["admin", "order_officer", "store_manager", "supplier_coordinator", "client_owner"].includes(me.role);
 
   return (
@@ -39,7 +39,7 @@ export default function Purchasing() {
         </div>
         <div className="card bg-gradient-to-br from-ink to-royal-700 p-5 text-white">
           <p className="text-xs font-semibold uppercase tracking-wide text-skyb-300">How it works</p>
-          <p className="mt-2 text-sm text-slate-200">Customer pays your price → live supplier quote → profit and spend checks → order placed and paid from your supplier wallet → tracking emailed to the customer.</p>
+          <p className="mt-2 text-sm text-slate-200">API suppliers (CJ, BigBuy): customer pays your price → live supplier quote → profit and spend checks → placed and paid automatically. Website suppliers: open the staff-only supplier link, buy it, record the order and tracking — the customer is emailed.</p>
         </div>
       </div>
       <Tabs value={tab} onChange={setTab} tabs={TABS} />
@@ -79,6 +79,7 @@ export default function Purchasing() {
 function Detail({ po, canWrite, onClose, onChange }: { po: any; canWrite: boolean; onClose: () => void; onChange: (p: any) => void }) {
   const toast = useToast();
   const [manual, setManual] = useState(false);
+  const [tracking, setTracking] = useState(false);
   const [busy, setBusy] = useState("");
   const act = async (path: string, body?: any, ok = "Done") => {
     setBusy(path);
@@ -99,8 +100,18 @@ function Detail({ po, canWrite, onClose, onChange }: { po: any; canWrite: boolea
         {po.review_reason && <Alert tone="warn">{po.review_reason}</Alert>}
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="rounded-2xl bg-cloud p-4 text-sm">
-            <p className="font-semibold text-ink">Items</p>
-            <ul className="mt-2 space-y-1">{po.lines.map((l: any) => <li key={l.id}>{l.quantity} × {l.title} <span className="text-xs text-slate-500">({l.supplier_ref || "no supplier ID"})</span></li>)}</ul>
+            <p className="flex items-center justify-between font-semibold text-ink">Items
+              <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${po.supplier_has_api ? "bg-royal-50 text-royal" : "bg-cocoa-50 text-cocoa-600"}`}>{po.supplier_has_api ? "API supplier" : "Website supplier"}</span></p>
+            <ul className="mt-2 space-y-2">{po.lines.map((l: any) => (
+              <li key={l.id}>
+                <span>{l.quantity} × {l.title}</span> <span className="text-xs text-slate-500">({l.supplier_ref || "no supplier ID"})</span>
+                {l.supplier_url
+                  ? <a href={l.supplier_url} target="_blank" rel="noreferrer noopener" className="mt-1 flex w-fit items-center gap-1 rounded-lg bg-white px-2.5 py-1 text-xs font-semibold text-royal shadow-sm ring-1 ring-royal-100 hover:bg-royal-50">Open supplier page ↗</a>
+                  : !po.supplier_has_api && <p className="mt-1 text-xs text-orange-700">No supplier link saved — add one on the product&apos;s supplier offer.</p>}
+              </li>))}
+            </ul>
+            {po.supplier_store_url && <a href={po.supplier_store_url} target="_blank" rel="noreferrer noopener" className="mt-3 inline-block text-xs text-slate-500 underline">Supplier store ↗</a>}
+            <p className="mt-3 text-[11px] text-slate-400">Supplier links are visible to staff only — customers never see them.</p>
           </div>
           <div className="rounded-2xl bg-cloud p-4 text-sm">
             <p className="flex items-center justify-between font-semibold text-ink">Ship to
@@ -131,7 +142,13 @@ function Detail({ po, canWrite, onClose, onChange }: { po: any; canWrite: boolea
             {po.status === "needs_review" && !po.order_is_demo && (
               <button className="btn-outline btn-sm" disabled={!!busy} onClick={() => { if (confirm("Place this order even though a safety check failed?")) act("approve", undefined, "Placed"); }}>Place anyway</button>
             )}
-            {["manual", "needs_review", "failed"].includes(po.status) && <button className="btn-outline btn-sm" onClick={() => setManual(true)}>I placed it myself</button>}
+            {["manual", "needs_review", "failed"].includes(po.status) && !po.automatic && (
+              <button className="btn-primary btn-sm" disabled={!!busy} onClick={() => act("claim", undefined, "Marked as being placed by you")}>I&apos;m placing this now</button>
+            )}
+            {po.status === "placing" && !po.automatic && <button className="btn-ghost btn-sm" disabled={!!busy} onClick={() => act("release", undefined, "Back in the queue")}>Put back in queue</button>}
+            {["manual", "needs_review", "failed"].includes(po.status) || (po.status === "placing" && !po.automatic)
+              ? <button className="btn-outline btn-sm" onClick={() => setManual(true)}>I placed it myself</button> : null}
+            {["placed", "paid", "shipped"].includes(po.status) && !po.automatic && <button className="btn-outline btn-sm" onClick={() => setTracking(true)}>{po.tracking_number ? "Update tracking" : "Add tracking"}</button>}
             {["placed", "paid"].includes(po.status) && po.automatic && <button className="btn-outline btn-sm" onClick={() => act("sync-tracking", undefined, "Checked for tracking")}>Check tracking now</button>}
             {["manual", "needs_review", "failed", "pending"].includes(po.status) && (
               <button className="btn-ghost btn-sm text-red-600" onClick={() => { if (confirm("Cancel this purchase order?")) act("cancel", { reason: "Cancelled by staff" }, "Cancelled"); }}>Cancel</button>
@@ -147,6 +164,18 @@ function Detail({ po, canWrite, onClose, onChange }: { po: any; canWrite: boolea
                 { name: "supplier_order_id", label: "Supplier order number", required: true },
                 { name: "actual_cost", label: `Amount paid (${po.cost_currency})`, type: "number" },
                 { name: "tracking_number", label: "Tracking number (if you have it)" }, { name: "carrier", label: "Carrier" },
+                { name: "tracking_url", label: "Tracking link (optional)", type: "url" },
+              ]} />
+          </div>
+        )}
+        {tracking && (
+          <div className="rounded-2xl border border-slate-200 p-4 animate-fade-up">
+            <p className="mb-3 text-sm font-semibold text-ink">Tracking from the supplier — the customer is emailed</p>
+            <ResourceForm submitLabel="Save tracking" onSubmit={(d) => api(`/api/purchase-orders/${po.id}/add-tracking/`, { method: "POST", body: d })}
+              onDone={(p) => { setTracking(false); onChange(p); toast({ tone: "ok", text: "Tracking saved" }); }}
+              fields={[
+                { name: "tracking_number", label: "Tracking number", required: true }, { name: "carrier", label: "Carrier" },
+                { name: "tracking_url", label: "Tracking link (optional)", type: "url" },
               ]} />
           </div>
         )}

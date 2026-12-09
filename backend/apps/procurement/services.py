@@ -92,6 +92,7 @@ def create_purchase_orders(order: Order):
         for item, offer in items:
             PurchaseOrderLine.objects.create(purchase_order=po, order_item=item, quantity=item.quantity,
                                              supplier_ref=offer.supplier_product_ref if offer else "",
+                                             supplier_url=_offer_link(offer),
                                              expected_unit_cost=offer.landed_cost if offer else Decimal("0"))
         if order.is_demo:
             _event(po, "created", "Demo order — never sent to a real supplier. Shown here so you can see the workflow.")
@@ -105,6 +106,16 @@ def create_purchase_orders(order: Order):
             _event(po, "created", f"Place this order manually ({why}).")
         created.append(po)
     return created
+
+
+def _offer_link(offer):
+    """Best link staff can open to buy this item by hand."""
+    if not offer:
+        return ""
+    if offer.supplier_product_url:
+        return offer.supplier_product_url
+    ref = (offer.supplier_product_ref or "").strip()
+    return ref if ref.startswith(("http://", "https://")) else ""
 
 
 def on_order_paid(order: Order):
@@ -314,29 +325,63 @@ def retry(po, user):
     return process(po.pk, actor=user)
 
 
-def mark_placed_manually(po, user, supplier_order_id, actual_cost=None, tracking_number="", carrier=""):
+def claim(po, user):
+    """A staff member is buying this order on the supplier's website right now."""
+    if po.status not in (PurchaseOrder.Status.MANUAL, PurchaseOrder.Status.NEEDS_REVIEW, PurchaseOrder.Status.FAILED):
+        raise ValueError("This order is not waiting to be placed by hand.")
+    if po.order.is_demo:
+        _event(po, "claimed", f"{user.username} is practising with this demo order.", user)
+        return po
+    po.status, po.automatic, po.approved_by = PurchaseOrder.Status.PLACING, False, user
+    po.save(update_fields=["status", "automatic", "approved_by", "updated_at"])
+    _event(po, "claimed", f"{user.username} is placing this order on the supplier's website.", user)
+    return po
+
+
+def release(po, user):
+    """Undo a claim, back to the manual queue."""
+    if po.status == PurchaseOrder.Status.PLACING and not po.automatic:
+        po.status = PurchaseOrder.Status.MANUAL
+        po.save(update_fields=["status", "updated_at"])
+        _event(po, "released", f"{user.username} put this order back in the manual queue.", user)
+    return po
+
+
+def mark_placed_manually(po, user, supplier_order_id, actual_cost=None, tracking_number="", carrier="", tracking_url=""):
     po.supplier_order_id = supplier_order_id
     po.actual_cost = actual_cost
     po.status = PurchaseOrder.Status.PAID
+    po.automatic = False
     po.placed_at = timezone.now()
     po.review_reason = ""
     po.save()
-    _event(po, "placed", f"Placed manually by staff as {supplier_order_id}.", user)
+    _event(po, "placed", f"Placed manually by {user.username} as {supplier_order_id}.", user)
     for line in po.lines.select_related("order_item"):
         item = line.order_item
         item.supplier_order_ref = supplier_order_id
         item.save(update_fields=["supplier_order_ref", "updated_at"])
     _advance_customer_order(po.order)
     if tracking_number:
-        po.refresh_from_db()
-        po.status = PurchaseOrder.Status.PAID
-        po.save(update_fields=["status"])
+        add_tracking(po, user, tracking_number, carrier, tracking_url)
+    return po
+
+
+def add_tracking(po, user, tracking_number, carrier="", tracking_url=""):
+    """Record tracking for an order placed by hand (or correct it); emails the customer."""
+    if po.status not in (PurchaseOrder.Status.PLACED, PurchaseOrder.Status.PAID, PurchaseOrder.Status.SHIPPED):
+        raise ValueError("Record the supplier order first, then add tracking.")
+    shipment = Shipment.objects.filter(order=po.order, supplier=po.supplier, tracking_number=tracking_number).first()
+    if not shipment:
         shipment = Shipment.objects.create(client=po.client, order=po.order, supplier=po.supplier, carrier=carrier,
-                                           tracking_number=tracking_number, status=Shipment.Status.SHIPPED, shipped_at=timezone.now())
-        po.status, po.tracking_number, po.carrier, po.shipped_at = PurchaseOrder.Status.SHIPPED, tracking_number, carrier, timezone.now()
-        po.save()
+                                           tracking_number=tracking_number, tracking_url=tracking_url,
+                                           status=Shipment.Status.SHIPPED, shipped_at=timezone.now())
         notifications.shipment_update(shipment)
-        _mark_shipped_if_complete(po.order)
+    po.status, po.tracking_number, po.carrier = PurchaseOrder.Status.SHIPPED, tracking_number, carrier
+    po.tracking_url = tracking_url or po.tracking_url
+    po.shipped_at = po.shipped_at or timezone.now()
+    po.save()
+    _event(po, "shipped", f"Tracking added: {carrier} {tracking_number}".strip(), user)
+    _mark_shipped_if_complete(po.order)
     return po
 
 

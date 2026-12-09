@@ -210,3 +210,79 @@ class BigBuyCurrencyTests(APITestCase):
         self.assertEqual(convert(Decimal("10.00"), "EUR", "USD"), Decimal("11.00"))
         self.assertEqual(convert(Decimal("11.00"), "USD", "EUR"), Decimal("10.00"))
         self.assertIsNone(convert(Decimal("1"), "GBP", "USD"))
+
+
+@override_settings(STORE_CLIENT_CODE="BZ-INTERNAL", STORE_CURRENCY="USD")
+class ManualLinkPurchaseTests(APITestCase):
+    """Suppliers without a public API: staff buy on the supplier's site using a link only staff can see."""
+
+    LINK = "https://www.example-supplier.test/item/123456.html"
+
+    def setUp(self):
+        from apps.products.models import Listing
+        self.store = Client.objects.create(code="BZ-INTERNAL", business_name="Store", is_internal=True)
+        self.admin = User.objects.create_user("admin", "a@x.test", "pw-long-enough-1", role=Role.ADMIN)
+        self.supplier = Supplier.objects.create(client=self.store, name="Web Supplier", store_url="https://www.example-supplier.test")
+        self.product = Product.objects.create(client=self.store, sku="BIZ-9", name="Lamp", selling_price=Decimal("30"), status="active")
+        SupplierOffer.objects.create(client=self.store, product=self.product, supplier=self.supplier, supplier_product_ref="123456",
+                                     supplier_product_url=self.LINK, purchase_cost=Decimal("9"), is_primary=True)
+        Listing.objects.create(client=self.store, product=self.product, channel="bizzangu_store", price=Decimal("30"),
+                               currency="USD", status="active")
+        self.customer = Customer.objects.create(client=self.store, name="Jane", email="jane@example.com", channel="bizzangu_store")
+        self.order = Order.objects.create(client=self.store, channel="bizzangu_store", customer=self.customer,
+                                          shipping_address={"line1": "1 Moi Ave", "city": "Nairobi", "country": "KE"})
+        self.order.items.create(product=self.product, supplier_offer=self.product.primary_offer, title="Lamp", quantity=2, unit_price=Decimal("30"))
+        self.order.recalculate_totals()
+        with self.captureOnCommitCallbacks(execute=True):
+            transition(self.order, OrderStatus.PAID, payment_reference="ps:9", payment_source="gateway")
+        self.po = self.order.purchase_orders.get()
+        self.client.force_login(self.admin)
+
+    def test_manual_queue_with_staff_link(self):
+        self.assertEqual(self.po.status, "manual")
+        data = self.client.get(f"/api/purchase-orders/{self.po.pk}/").json()
+        self.assertEqual(data["lines"][0]["supplier_url"], self.LINK)
+        self.assertFalse(data["supplier_has_api"])
+        self.assertEqual(data["supplier_store_url"], "https://www.example-supplier.test")
+        ids = [r["id"] for r in self.client.get("/api/purchase-orders/?queue=manual").json()["results"]]
+        self.assertIn(self.po.pk, ids)
+
+    def test_claim_place_and_track(self):
+        r = self.client.post(f"/api/purchase-orders/{self.po.pk}/claim/")
+        self.assertEqual(r.json()["status"], "placing")
+        ids = [r["id"] for r in self.client.get("/api/purchase-orders/?queue=manual").json()["results"]]
+        self.assertIn(self.po.pk, ids)  # still visible in the manual queue while someone buys it
+        self.assertEqual(self.client.post(f"/api/purchase-orders/{self.po.pk}/claim/").status_code, 400)
+        r = self.client.post(f"/api/purchase-orders/{self.po.pk}/mark-placed/", {"supplier_order_id": "WEB-777", "actual_cost": "18.00"})
+        self.assertEqual(r.json()["status"], "paid")
+        self.order.refresh_from_db()
+        self.assertEqual(self.order.status, "supplier_confirmed")
+        mail.outbox.clear()
+        r = self.client.post(f"/api/purchase-orders/{self.po.pk}/add-tracking/", {"tracking_number": "RR123KE", "carrier": "Posta"})
+        self.assertEqual(r.json()["status"], "shipped")
+        self.order.refresh_from_db()
+        self.assertEqual(self.order.status, "shipped")
+        self.assertTrue(any("RR123KE" in m.body for m in mail.outbox))
+
+    def test_release_returns_to_queue(self):
+        self.client.post(f"/api/purchase-orders/{self.po.pk}/claim/")
+        self.assertEqual(self.client.post(f"/api/purchase-orders/{self.po.pk}/release/").json()["status"], "manual")
+
+    def test_tracking_requires_placed_order(self):
+        r = self.client.post(f"/api/purchase-orders/{self.po.pk}/add-tracking/", {"tracking_number": "X1"})
+        self.assertEqual(r.status_code, 400)
+
+    def test_link_never_reaches_customers(self):
+        self.client.logout()
+        for body in (self.client.get("/api/store/products/").content, self.client.get("/api/store/products/BIZ-9/").content,
+                     self.client.post("/api/store/track/", {"reference": self.order.reference, "email": "jane@example.com"},
+                                      format="json").content):
+            self.assertNotIn(b"example-supplier", body)
+            self.assertNotIn(b"123456", body)
+        self.assertIn(b"BIZ-9", self.client.get("/api/store/products/").content)
+
+    def test_customer_role_without_purchasing_access_cannot_see_link(self):
+        other = Client.objects.create(code="C-2", business_name="Other")
+        u = User.objects.create_user("owner2", "o@x.test", "pw-long-enough-1", role=Role.CLIENT_OWNER, client=other)
+        self.client.force_login(u)
+        self.assertEqual(self.client.get(f"/api/purchase-orders/{self.po.pk}/").status_code, 404)

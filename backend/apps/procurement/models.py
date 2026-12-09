@@ -61,6 +61,8 @@ class PurchaseOrderLine(models.Model):
     purchase_order = models.ForeignKey(PurchaseOrder, on_delete=models.CASCADE, related_name="lines")
     order_item = models.ForeignKey("orders.OrderItem", on_delete=models.CASCADE, related_name="purchase_lines")
     supplier_ref = models.CharField(max_length=120, blank=True)
+    supplier_url = models.URLField(max_length=600, blank=True,
+                                   help_text="Supplier product page used to place the order by hand. Staff only — never shown to customers.")
     quantity = models.PositiveIntegerField()
     expected_unit_cost = models.DecimalField(max_digits=12, decimal_places=2, default=0)
 

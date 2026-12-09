@@ -63,6 +63,7 @@ class Command(BaseCommand):
             if created:
                 SupplierOffer.objects.create(client=internal, product=product, supplier=sup_a, is_primary=True,
                                              supplier_product_ref=f"DEMO-A-{sku}", purchase_cost=Decimal(cost),
+                                             supplier_product_url=f"https://supplier-a.example/products/{sku.lower()}",
                                              shipping_cost=Decimal(ship), dispatch_days=3)
                 SupplierOffer.objects.create(client=internal, product=product, supplier=sup_b,
                                              supplier_product_ref=f"DEMO-B-{sku}", minimum_order_qty=200,

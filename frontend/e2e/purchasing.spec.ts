@@ -17,11 +17,24 @@ test("paid order appears in Purchasing and can be recorded as placed", async ({ 
   await page.getByRole("button", { name: "Place manually" }).click();
   await page.getByText(order.reference).first().click();
   await expect(page.getByText("Demo order — never sent to a real supplier")).toBeVisible();
+  const link = page.getByRole("link", { name: "Open supplier page ↗" });
+  await expect(link).toHaveAttribute("href", /supplier-a\.example\/products\/biz-0001/);
+  await expect(page.getByText("visible to staff only")).toBeVisible();
+  await page.getByRole("button", { name: "I'm placing this now" }).click();
+  await expect(page.getByText("is practising with this demo order")).toBeVisible();
   await page.getByRole("button", { name: "I placed it myself" }).click();
   await page.fill("#supplier_order_id", "SUP-12345");
   await page.fill("#actual_cost", "7.00");
   await page.getByRole("dialog").getByRole("button", { name: "Save" }).click();
   await expect(page.getByText("Supplier order SUP-12345").first()).toBeVisible();
+  await page.getByRole("button", { name: "Add tracking" }).click();
+  await page.fill("#tracking_number", "RR555KE");
+  await page.getByRole("dialog").getByRole("button", { name: "Save tracking" }).click();
+  await expect(page.getByText("RR555KE").first()).toBeVisible();
+
+  // customers never see supplier links
+  const store = await (await page.request.get("/api/store/products/BIZ-0001/")).text();
+  expect(store).not.toContain("supplier-a.example");
 
   await page.goto(`/app/orders/${order.id}`);
   await expect(page.getByText("Supplier orders")).toBeVisible();
