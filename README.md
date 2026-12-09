@@ -164,6 +164,16 @@ Website: http://localhost:3000 · Store: http://localhost:3000/store · Dashboar
 
 For a ready-made demo instead of `seed_demo`, run `python manage.py seed_e2e`. It creates staff login `wesley` / `Demo-pass-2026!`, client login `maple` / `Client-pass-2026!`, discount code `WELCOME10`, shipping zones, UK VAT and a sample invoice. It works in development only.
 
+**Android app** (`android/`)
+A native Kotlin + Jetpack Compose app with two sides:
+- **Shop:** browse and search products, product photos and details, cart with live server pricing (shipping, VAT, discount codes), Paystack checkout inside the app, order confirmation, order tracking, and shopper sign-in and registration.
+- **Staff:** sign in with two-factor, see the dashboard, browse and update orders, and work the Purchasing queue. That includes opening the staff-only supplier link, copying the customer's address, claiming an order, recording the supplier order, and adding tracking.
+
+Every push to `main` that changes `android/` builds the app on GitHub Actions and publishes it to the **android-latest** release (`.apk` to install on a phone, `.aab` for Google Play).
+- The live addresses default to `https://store.bizzangu.com` and `https://app.bizzangu.com`. Change them in `android/app/build.gradle.kts`, or in the app under Account → Server.
+- Without signing secrets, the APK is signed with a debug key. That's fine for testing. Before you publish to Google Play, create an upload key and add the repository secrets `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD`. Keep the keystore safe: you need it for every future update.
+- To work on it locally, open `android/` in Android Studio.
+
 **Tests**
 - Backend: `cd backend && python manage.py test apps` (75 tests, including automatic purchasing against a mocked CJ API and manual purchasing by supplier link).
 - Browser: start the backend with `LOGIN_RATE=1000/minute` and `seed_e2e` loaded, then run `cd frontend && npx playwright install chromium && npm run test:e2e`. That's 13 end-to-end tests: shopping and checkout, discounts and VAT, two-factor, orders, purchasing, uploads, invoices and client isolation.
