@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A bold "B" with a sky-blue dot, inside the adaptive-icon safe zone. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#FFFFFFFF" android:fillType="evenOdd"
+        android:pathData="M38,32h17c8.3,0 13.5,4.2 13.5,10.8c0,4.3 -2.4,7.4 -6.1,8.7c4.6,1.1 7.6,4.7 7.6,9.6c0,7.2 -5.6,11.9 -14.6,11.9H38V32zM47,40v9.2h6.8c3.4,0 5.4,-1.7 5.4,-4.6c0,-2.9 -2,-4.6 -5.4,-4.6H47zM47,56.4v8.6h7.6c3.6,0 5.8,-1.6 5.8,-4.3c0,-2.7 -2.2,-4.3 -5.8,-4.3H47z" />
+    <path android:fillColor="#FF38BDF8"
+        android:pathData="M74,70m-5,0a5,5 0,1 1,10 0a5,5 0,1 1,-10 0" />
+</vector>
