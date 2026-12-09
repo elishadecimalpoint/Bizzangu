@@ -1,0 +1,98 @@
+# Bizzangu production stack. Usage: cp .env.production.example .env && edit && docker compose up -d --build
+name: bizzangu
+
+x-backend-env: &backend-env
+  env_file: .env
+  environment:
+    DJANGO_DEBUG: "false"
+    POSTGRES_HOST: db
+    DJANGO_ALLOWED_HOSTS: "www.${ROOT_DOMAIN},store.${ROOT_DOMAIN},app.${ROOT_DOMAIN},${ROOT_DOMAIN},backend,localhost"
+    CSRF_TRUSTED_ORIGINS: "https://www.${ROOT_DOMAIN},https://store.${ROOT_DOMAIN},https://app.${ROOT_DOMAIN}"
+    SITE_URL: "https://www.${ROOT_DOMAIN}"
+    STORE_URL: "https://store.${ROOT_DOMAIN}"
+    APP_URL: "https://app.${ROOT_DOMAIN}"
+    PLATFORM_BASE_URL: "https://app.${ROOT_DOMAIN}"
+    FRONTEND_BASE_URL: "https://app.${ROOT_DOMAIN}"
+    MEDIA_ROOT: /app/media
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 10s
+      retries: 10
+
+  backend:
+    build: ./backend
+    restart: unless-stopped
+    <<: *backend-env
+    command: web
+    depends_on:
+      db: { condition: service_healthy }
+    volumes: [media:/app/media]
+
+  worker:
+    build: ./backend
+    restart: unless-stopped
+    <<: *backend-env
+    command: worker
+    healthcheck: { disable: true }
+    depends_on:
+      backend: { condition: service_healthy }
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        NEXT_PUBLIC_SITE_URL: "https://www.${ROOT_DOMAIN}"
+        NEXT_PUBLIC_STORE_URL: "https://store.${ROOT_DOMAIN}"
+        NEXT_PUBLIC_APP_URL: "https://app.${ROOT_DOMAIN}"
+        NEXT_PUBLIC_CONTACT_EMAIL: ${CONTACT_EMAIL:-}
+        NEXT_PUBLIC_CONTACT_PHONE: ${CONTACT_PHONE:-}
+        INTERNAL_API_URL: http://backend:8000
+    restart: unless-stopped
+    environment:
+      INTERNAL_API_URL: http://backend:8000
+    depends_on: [backend]
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports: ["80:80", "443:443", "443:443/udp"]
+    environment:
+      ROOT_DOMAIN: ${ROOT_DOMAIN}
+      ACME_EMAIL: ${ACME_EMAIL}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on: [frontend, backend]
+
+  backup:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      PGHOST: db
+      PGUSER: ${POSTGRES_USER}
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      PGDATABASE: ${POSTGRES_DB}
+      BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-14}
+    volumes:
+      - ./deploy/backup.sh:/backup.sh:ro
+      - ./backups:/backups
+    entrypoint: ["/bin/sh", "/backup.sh"]
+    depends_on:
+      db: { condition: service_healthy }
+
+volumes:
+  pgdata:
+  media:
+  caddy_data:
+  caddy_config:

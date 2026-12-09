@@ -4,4 +4,9 @@ __pycache__/
 *.pyc
 db.sqlite3
 staticfiles/
+media/
+backups/
+node_modules/
+.next/
+.env.local
 .DS_Store

@@ -1,0 +1,38 @@
+# Automatic HTTPS (Let's Encrypt) for all three systems.
+{
+	email {$ACME_EMAIL}
+}
+
+(common) {
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options nosniff
+		-Server
+	}
+	# Django: API, admin, its static files, and payment/marketplace webhooks.
+	@django path /api/* /admin/* /static/*
+	handle @django {
+		reverse_proxy backend:8000
+	}
+	# Everything else: Next.js (website, store, dashboard).
+	handle {
+		reverse_proxy frontend:3000
+	}
+}
+
+{$ROOT_DOMAIN} {
+	redir https://www.{$ROOT_DOMAIN}{uri} permanent
+}
+
+www.{$ROOT_DOMAIN} {
+	import common
+}
+
+store.{$ROOT_DOMAIN} {
+	import common
+}
+
+app.{$ROOT_DOMAIN} {
+	import common
+}
