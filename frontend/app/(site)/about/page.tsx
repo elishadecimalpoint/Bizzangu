@@ -43,13 +43,13 @@ export default function About() {
           </aside>
         </div>
       </section>
-      <section className="bg-mist py-16">
+      <section className="bg-cloud py-16">
         <div className="container-x">
           <h2 className="h2">Our divisions</h2>
           <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
             {divisions.map((d) => (
-              <Link key={d.name} href={siteHref(`/services/${d.slug}`)} className="card p-6 hover:border-emerald">
-                <h3 className="font-semibold text-navy">{d.name}</h3>
+              <Link key={d.name} href={siteHref(`/services/${d.slug}`)} className="card p-6 hover:border-royal">
+                <h3 className="font-semibold text-ink">{d.name}</h3>
                 <p className="mt-2 text-sm leading-6 text-slate-600">{d.text}</p>
               </Link>
             ))}

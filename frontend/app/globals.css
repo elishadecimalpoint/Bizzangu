@@ -1,64 +1,152 @@
 @import "tailwindcss";
 
+/* ------------------------------------------------------------------ Palette
+   Black (ink) · Royal blue · Blue · Sky blue · White · Brown (cocoa) · Dark brown (espresso)
+   Website and dashboard lead with ink + royal + sky; the store leads with espresso + cocoa + sky. */
 @theme {
-  --color-navy: #101D32;
-  --color-navy-700: #1b2c48;
-  --color-navy-500: #34496b;
-  --color-emerald: #087F5B;
-  --color-emerald-600: #066a4c;
-  --color-emerald-50: #e6f4ef;
-  --color-mist: #F1F5F9;
+  --color-ink: #0B0F19;
+  --color-ink-900: #070A12;
+  --color-ink-800: #111827;
+  --color-ink-700: #1C2333;
+  --color-ink-500: #3A4459;
+
+  --color-royal: #2346D8;
+  --color-royal-700: #1A33A6;
+  --color-royal-600: #1F3EC2;
+  --color-royal-400: #4F6FF0;
+  --color-royal-100: #DCE4FF;
+  --color-royal-50: #EEF2FF;
+
+  --color-azure: #2563EB;
+  --color-azure-50: #EFF6FF;
+
+  --color-skyb: #38BDF8;
+  --color-skyb-300: #7DD3FC;
+  --color-skyb-100: #E0F2FE;
+
+  --color-cocoa: #8B5A2B;
+  --color-cocoa-600: #74491F;
+  --color-cocoa-400: #B07A45;
+  --color-cocoa-100: #F1E4D3;
+  --color-cocoa-50: #FAF5EE;
+
+  --color-espresso: #3B2416;
+  --color-espresso-900: #24150C;
+  --color-espresso-700: #4E3020;
+
+  --color-cloud: #F5F7FB;
+
   --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+
+  --animate-fade-up: fade-up 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+  --animate-fade-in: fade-in 0.5s ease-out both;
+  --animate-float: float 9s ease-in-out infinite;
+  --animate-float-slow: float 14s ease-in-out infinite;
+  --animate-shimmer: shimmer 1.6s linear infinite;
+  --animate-marquee: marquee 28s linear infinite;
+  --animate-pop: pop 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  --animate-slide-in-right: slide-in-right 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
+  --animate-gradient: gradient-pan 8s ease infinite;
+  --animate-confetti: confetti 1.6s ease-out forwards;
+  --animate-pulse-ring: pulse-ring 2.2s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+
+  @keyframes fade-up { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
+  @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes float { 0%, 100% { transform: translate(0, 0) scale(1); } 33% { transform: translate(30px, -40px) scale(1.06); } 66% { transform: translate(-25px, 20px) scale(0.96); } }
+  @keyframes shimmer { from { background-position: -400px 0; } to { background-position: 400px 0; } }
+  @keyframes marquee { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+  @keyframes pop { from { opacity: 0; transform: scale(0.9); } to { opacity: 1; transform: scale(1); } }
+  @keyframes slide-in-right { from { transform: translateX(100%); } to { transform: none; } }
+  @keyframes gradient-pan { 0%, 100% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } }
+  @keyframes confetti { 0% { transform: translate(0, 0) rotate(0); opacity: 1; } 100% { transform: translate(var(--dx), 420px) rotate(var(--rot)); opacity: 0; } }
+  @keyframes pulse-ring { 0% { box-shadow: 0 0 0 0 rgba(56, 189, 248, 0.55); } 70%, 100% { box-shadow: 0 0 0 14px rgba(56, 189, 248, 0); } }
 }
 
 html { scroll-behavior: smooth; }
 body { @apply bg-white text-slate-800 antialiased; }
+::selection { background: #38BDF8; color: #0B0F19; }
 
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; scroll-behavior: auto !important; }
+}
+
+/* ------------------------------------------------------------------ Components */
 @utility container-x {
   @apply mx-auto w-full max-w-6xl px-5 sm:px-8;
 }
 @utility btn {
-  @apply inline-flex items-center justify-center gap-2 rounded-lg px-5 py-2.5 text-sm font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald focus-visible:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed;
+  @apply relative inline-flex items-center justify-center gap-2 overflow-hidden rounded-xl px-5 py-2.5 text-sm font-semibold transition duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-skyb focus-visible:ring-offset-2 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50;
 }
 @utility btn-primary {
-  @apply btn bg-emerald text-white hover:bg-emerald-600;
+  @apply btn bg-gradient-to-r from-royal to-azure text-white shadow-lg shadow-royal/25 hover:-translate-y-0.5 hover:shadow-xl hover:shadow-royal/30;
+}
+@utility btn-sky {
+  @apply btn bg-skyb text-ink shadow-lg shadow-skyb/30 hover:-translate-y-0.5 hover:bg-skyb-300;
+}
+@utility btn-brown {
+  @apply btn bg-gradient-to-r from-cocoa to-espresso-700 text-white shadow-lg shadow-cocoa/25 hover:-translate-y-0.5 hover:shadow-xl hover:shadow-cocoa/30;
 }
 @utility btn-dark {
-  @apply btn bg-navy text-white hover:bg-navy-700;
+  @apply btn bg-ink text-white hover:bg-ink-700;
 }
 @utility btn-outline {
-  @apply btn border border-slate-300 bg-white text-navy hover:border-navy;
+  @apply btn border border-slate-300 bg-white text-ink hover:-translate-y-0.5 hover:border-royal hover:text-royal;
 }
 @utility btn-ghost {
-  @apply btn text-navy hover:bg-mist;
+  @apply btn text-ink hover:bg-cloud;
 }
 @utility btn-sm {
-  @apply px-3 py-1.5 text-xs;
+  @apply rounded-lg px-3 py-1.5 text-xs;
 }
 @utility input {
-  @apply w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald focus:outline-none focus:ring-2 focus:ring-emerald/20;
+  @apply w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 transition placeholder:text-slate-400 hover:border-slate-400 focus:border-royal focus:outline-none focus:ring-4 focus:ring-royal/15;
 }
 @utility label {
-  @apply mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500;
+  @apply mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500;
 }
 @utility card {
-  @apply rounded-xl border border-slate-200 bg-white;
+  @apply rounded-2xl border border-slate-200/80 bg-white shadow-sm shadow-slate-900/[0.03];
+}
+@utility card-hover {
+  @apply transition duration-300 hover:-translate-y-1 hover:border-royal/30 hover:shadow-xl hover:shadow-royal/10;
+}
+@utility glass {
+  @apply border border-white/15 bg-white/10 backdrop-blur-xl;
 }
 @utility eyebrow {
-  @apply text-xs font-bold uppercase tracking-[0.18em] text-emerald;
+  @apply text-xs font-bold uppercase tracking-[0.2em] text-royal;
 }
 @utility h1 {
-  @apply text-4xl font-bold tracking-tight text-navy sm:text-5xl;
+  @apply text-4xl font-extrabold tracking-tight text-ink sm:text-5xl;
 }
 @utility h2 {
-  @apply text-3xl font-bold tracking-tight text-navy;
+  @apply text-3xl font-extrabold tracking-tight text-ink sm:text-4xl;
 }
 @utility badge {
-  @apply inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium;
+  @apply inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold;
+}
+@utility text-gradient {
+  @apply bg-gradient-to-r from-skyb via-royal-400 to-skyb bg-[length:200%_auto] bg-clip-text text-transparent animate-gradient;
+}
+@utility text-gradient-warm {
+  @apply bg-gradient-to-r from-skyb via-cocoa-100 to-skyb bg-[length:200%_auto] bg-clip-text text-transparent animate-gradient;
+}
+@utility skeleton {
+  @apply rounded-lg bg-[linear-gradient(90deg,#eef2f7_0,#f8fafc_40px,#eef2f7_80px)] bg-[length:800px_100%] animate-shimmer;
+}
+@utility grid-bg {
+  background-image: linear-gradient(rgba(255, 255, 255, 0.06) 1px, transparent 1px), linear-gradient(90deg, rgba(255, 255, 255, 0.06) 1px, transparent 1px);
+  background-size: 44px 44px;
+}
+@utility noise {
+  background-image: radial-gradient(rgba(255, 255, 255, 0.08) 1px, transparent 1px);
+  background-size: 3px 3px;
 }
 
 @layer components {
-  .prose-b p { @apply mb-4 leading-7 text-slate-700; }
-  .prose-b h2 { @apply mb-3 mt-8 text-xl font-bold text-navy; }
-  .prose-b ul { @apply mb-4 list-disc space-y-1 pl-5 text-slate-700; }
+  .prose-b p { @apply mb-5 text-[17px] leading-8 text-slate-700; }
+  .prose-b h2 { @apply mb-3 mt-10 text-2xl font-bold text-ink; }
+  .prose-b ul { @apply mb-5 list-disc space-y-1.5 pl-5 text-slate-700; }
+  .reveal { opacity: 0; transform: translateY(22px); transition: opacity 0.8s cubic-bezier(0.22, 1, 0.36, 1), transform 0.8s cubic-bezier(0.22, 1, 0.36, 1); }
+  .reveal.in { opacity: 1; transform: none; }
 }

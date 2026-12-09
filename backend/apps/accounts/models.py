@@ -2,6 +2,8 @@ from django.contrib.auth.models import AbstractUser
 from django.core.exceptions import ValidationError
 from django.db import models
 
+from apps.core.crypto import EncryptedTextField
+
 
 class Role(models.TextChoices):
     # Bizzangu staff roles (section 6.5 of the blueprint)
@@ -36,6 +38,10 @@ class User(AbstractUser):
         help_text="Required for client users; must be empty for Bizzangu staff.",
     )
     phone = models.CharField(max_length=32, blank=True)
+    # Two-factor authentication (TOTP, e.g. Google Authenticator / Authy / Microsoft Authenticator)
+    totp_secret = EncryptedTextField(blank=True, default="")
+    totp_enabled = models.BooleanField(default=False)
+    recovery_codes = models.JSONField(default=list, blank=True, help_text="Hashed single-use recovery codes")
 
     def clean(self):
         super().clean()

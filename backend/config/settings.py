@@ -52,6 +52,7 @@ INSTALLED_APPS = [
     "apps.support",
     "apps.finance",
     "apps.sourcing",
+    "apps.cms",
 ]
 
 MIDDLEWARE = [
@@ -64,6 +65,7 @@ MIDDLEWARE = [
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "apps.core.middleware.RequestContextMiddleware",
+    "apps.accounts.middleware.TwoFactorEnforcementMiddleware",
 ]
 
 ROOT_URLCONF = "config.urls"
@@ -135,7 +137,7 @@ REST_FRAMEWORK = {
     "DEFAULT_PAGINATION_CLASS": "apps.core.pagination.StandardPagination",
     "PAGE_SIZE": 50,
     "DEFAULT_THROTTLE_CLASSES": ["rest_framework.throttling.UserRateThrottle"],
-    "DEFAULT_THROTTLE_RATES": {"user": "2000/hour", "login": "10/minute", "public_form": "10/hour",
+    "DEFAULT_THROTTLE_RATES": {"user": "2000/hour", "login": "10/minute", "password_reset": "5/hour", "password_reset_confirm": "20/hour", "public_form": "10/hour",
                                "checkout": "30/hour", "tracking": "60/hour"},
 }
 
@@ -244,3 +246,4 @@ if not DEBUG:
         raise RuntimeError("STORE_SIMULATED_CHECKOUT and STORE_SHOW_DEMO must be off when DJANGO_DEBUG is off.")
     if SECRET_KEY.startswith("dev-only"):
         raise RuntimeError("DJANGO_SECRET_KEY must be set when DJANGO_DEBUG is off.")
+PASSWORD_RESET_TIMEOUT = 60 * 60 * 24 * 3

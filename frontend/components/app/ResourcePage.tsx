@@ -3,19 +3,21 @@ import { useState } from "react";
 import { api } from "@/lib/api";
 import { useApp } from "./context";
 import { Field, ResourceForm } from "./form";
-import { Alert, Column, DataTable, Modal, PageHeader, Pager, useList } from "./ui";
+import { useToast } from "../toast";
+import { Alert, Column, DataTable, ExportButton, Modal, PageHeader, Pager, useList } from "./ui";
 
 /** Generic list + create/edit page for simple tenant-scoped resources. */
 export function ResourcePage({ title, subtitle, endpoint, columns, fields, writeRoles, rowHref, searchPlaceholder = "Search…",
-  filters = [], needsClient = true, extraQuery = "", createLabel = "Add" }: {
+  filters = [], needsClient = true, extraQuery = "", createLabel = "Add", exportKind, embedded = false }: {
   title: string; subtitle?: string; endpoint: string; columns: Column[]; fields?: Field[]; writeRoles?: string[];
   rowHref?: (r: any) => string; searchPlaceholder?: string; filters?: { name: string; label: string; options: [string, string][] }[];
-  needsClient?: boolean; extraQuery?: string; createLabel?: string;
+  needsClient?: boolean; extraQuery?: string; createLabel?: string; exportKind?: string; embedded?: boolean;
 }) {
   const { clientQs, clientId, clients, me } = useApp();
   const [q, setQ] = useState("");
   const [f, setF] = useState<Record<string, string>>({});
   const [editing, setEditing] = useState<any>(null);
+  const toast = useToast();
   const fq = Object.entries(f).filter(([, v]) => v).map(([k, v]) => `${k}=${encodeURIComponent(v)}&`).join("");
   const list = useList(`${endpoint}?${clientQs}${fq}${extraQuery}search=${encodeURIComponent(q)}`);
   const canWrite = !!fields && !!me && (me.role === "admin" || (writeRoles || []).includes(me.role));
@@ -40,8 +42,15 @@ export function ResourcePage({ title, subtitle, endpoint, columns, fields, write
 
   return (
     <>
-      <PageHeader title={title} subtitle={subtitle}
-        actions={canWrite && <button className="btn-primary" onClick={() => setEditing({ client: clientId ? String(clientId) : "" })}>{createLabel}</button>} />
+      {embedded ? (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+          {subtitle && <p className="text-sm text-slate-500">{subtitle}</p>}
+          {canWrite && <button className="btn-primary btn-sm ml-auto" onClick={() => setEditing({ client: clientId ? String(clientId) : "" })}>+ {createLabel}</button>}
+        </div>
+      ) : (
+        <PageHeader title={title} subtitle={subtitle}
+          actions={<>{exportKind && <ExportButton kind={exportKind} />}{canWrite && <button className="btn-primary" onClick={() => setEditing({ client: clientId ? String(clientId) : "" })}>+ {createLabel}</button>}</>} />
+      )}
       <div className="mb-4 flex flex-wrap gap-2">
         <input className="input max-w-xs" placeholder={searchPlaceholder} value={q} onChange={(e) => setQ(e.target.value)} />
         {filters.map((fl) => (
@@ -57,7 +66,7 @@ export function ResourcePage({ title, subtitle, endpoint, columns, fields, write
         <Modal title={editing.id ? `Edit ${title.replace(/s$/, "").toLowerCase()}` : `${createLabel} ${title.replace(/s$/, "").toLowerCase()}`} onClose={() => setEditing(null)} wide>
           <ResourceForm fields={editing.id ? formFields.filter((x) => x.name !== "client") : formFields}
             initial={{ ...editing, client: editing.client ? String(editing.client) : "" }}
-            onSubmit={save} onDone={() => { setEditing(null); list.reload(); }} />
+            onSubmit={save} onDone={() => { toast({ tone: "ok", text: editing.id ? "Changes saved" : "Created" }); setEditing(null); list.reload(); }} />
         </Modal>
       )}
     </>

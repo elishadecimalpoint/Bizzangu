@@ -4,7 +4,7 @@ import { dateOnly } from "@/lib/api";
 
 export default function Customers() {
   return (
-    <ResourcePage title="Customers" subtitle="End customers from your store and connected channels." endpoint="/api/customers/"
+    <ResourcePage exportKind="customers" title="Customers" subtitle="End customers from your store and connected channels." endpoint="/api/customers/"
       writeRoles={["order_officer", "store_manager", "support_agent"]} createLabel="Add customer" searchPlaceholder="Name, email, phone…"
       columns={[
         { key: "name", label: "Name" }, { key: "email", label: "Email" }, { key: "phone", label: "Phone" },

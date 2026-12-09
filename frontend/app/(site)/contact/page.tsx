@@ -14,12 +14,12 @@ export default async function Contact({ searchParams }: { searchParams: Promise<
           <div className="lg:col-span-2"><EnquiryForm initialService={sp.service} initialPackage={sp.package} /></div>
           <aside className="space-y-4 text-sm">
             <div className="card p-6">
-              <h2 className="font-semibold text-navy">Email</h2>
-              <a href={`mailto:${company.email}`} className="mt-1 block text-emerald">{company.email}</a>
+              <h2 className="font-semibold text-ink">Email</h2>
+              <a href={`mailto:${company.email}`} className="mt-1 block text-royal">{company.email}</a>
             </div>
-            {company.phone && <div className="card p-6"><h2 className="font-semibold text-navy">Phone / WhatsApp</h2><p className="mt-1">{company.phone}</p></div>}
-            <div className="card p-6"><h2 className="font-semibold text-navy">Location</h2><p className="mt-1 text-slate-600">{company.location}</p></div>
-            <div className="card p-6"><h2 className="font-semibold text-navy">Hours</h2><p className="mt-1 text-slate-600">Monday–Friday, with cover across UK, EU and US business hours.</p></div>
+            {company.phone && <div className="card p-6"><h2 className="font-semibold text-ink">Phone / WhatsApp</h2><p className="mt-1">{company.phone}</p></div>}
+            <div className="card p-6"><h2 className="font-semibold text-ink">Location</h2><p className="mt-1 text-slate-600">{company.location}</p></div>
+            <div className="card p-6"><h2 className="font-semibold text-ink">Hours</h2><p className="mt-1 text-slate-600">Monday–Friday, with cover across UK, EU and US business hours.</p></div>
           </aside>
         </div>
       </section>

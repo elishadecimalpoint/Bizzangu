@@ -66,3 +66,16 @@ def ticket_reply(ticket, message):
     body = (f"There is a new reply on your support request \"{ticket.subject}\" (#{ticket.pk}):\n\n"
             f"{message.body}\n\nBizzangu Support")
     return _send(f"Re: {ticket.subject} [#{ticket.pk}]", body, to)
+
+
+def password_reset(user, link):
+    body = (f"Hello {user.first_name or user.username},\n\nSomeone asked to reset the password for your Bizzangu account.\n"
+            f"Reset it here (the link works once, for 3 days):\n{link}\n\n"
+            f"If this wasn't you, ignore this email; your password won't change.\n\nBizzangu")
+    return _send("Reset your Bizzangu password", body, [user.email])
+
+
+def shopper_password_reset(shopper, link):
+    body = (f"Hello {shopper.name},\n\nReset your Bizzangu Store password here (valid for 24 hours):\n{link}\n\n"
+            f"If you didn't ask for this, you can ignore this email.\n\nBizzangu Store")
+    return _send("Reset your Bizzangu Store password", body, [shopper.email])

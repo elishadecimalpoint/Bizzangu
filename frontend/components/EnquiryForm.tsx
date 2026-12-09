@@ -42,8 +42,8 @@ export function EnquiryForm({ initialService, initialPackage }: { initialService
 
   if (state === "done") {
     return (
-      <div className="card border-emerald bg-emerald-50 p-8 text-center">
-        <h3 className="text-xl font-bold text-navy">Enquiry received</h3>
+      <div className="card border-royal bg-royal-50 p-8 text-center">
+        <h3 className="text-xl font-bold text-ink">Enquiry received</h3>
         <p className="mt-2 text-slate-700">{message}</p>
       </div>
     );

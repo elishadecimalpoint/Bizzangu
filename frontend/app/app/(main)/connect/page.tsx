@@ -49,12 +49,12 @@ function Connect() {
 
       {canManage && (
         <section className="mb-8">
-          <h2 className="mb-3 font-semibold text-navy">Add a connection</h2>
+          <h2 className="mb-3 font-semibold text-ink">Add a connection</h2>
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             {platforms.map((p) => (
               <div key={p.platform} className="card flex flex-col p-5">
-                <div className="flex items-center justify-between"><h3 className="font-semibold text-navy">{p.label}</h3>
-                  <span className="badge bg-mist text-slate-600">{p.role}</span></div>
+                <div className="flex items-center justify-between"><h3 className="font-semibold text-ink">{p.label}</h3>
+                  <span className="badge bg-cloud text-slate-600">{p.role}</span></div>
                 <p className="mt-2 flex-1 text-xs text-slate-500">
                   {p.available ? [p.supports.orders && "orders", p.supports.listings && "listings", p.supports.tracking_push && "tracking updates"].filter(Boolean).join(" · ") : p.reason}
                 </p>
@@ -65,7 +65,7 @@ function Connect() {
         </section>
       )}
 
-      <h2 className="mb-3 font-semibold text-navy">Connected accounts</h2>
+      <h2 className="mb-3 font-semibold text-ink">Connected accounts</h2>
       <DataTable rows={conns.results} empty="Nothing connected yet."
         columns={[
           { key: "platform_label", label: "Platform", render: (r) => <>{r.platform_label}{r.is_demo && <span className="badge ml-2 bg-amber-100 text-amber-800">demo</span>}</> },
@@ -82,7 +82,7 @@ function Connect() {
 
       {errors.results.length > 0 && (
         <section className="mt-8">
-          <h2 className="mb-3 font-semibold text-navy">Needs attention</h2>
+          <h2 className="mb-3 font-semibold text-ink">Needs attention</h2>
           <DataTable rows={errors.results} columns={[
             { key: "created_at", label: "When", render: (r) => dateTime(r.created_at) },
             { key: "external_ref", label: "Reference" },

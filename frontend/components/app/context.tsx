@@ -4,7 +4,7 @@ import { api } from "@/lib/api";
 
 export type Me = {
   id: number; username: string; email: string; first_name: string; last_name: string; role: string; client: number | null;
-  is_bizzangu_staff: boolean; accessible_clients: number[];
+  is_bizzangu_staff: boolean; accessible_clients: number[]; totp_enabled?: boolean; recovery_codes_left?: number;
 };
 type Client = { id: number; code: string; business_name: string; is_internal?: boolean };
 type Ctx = {

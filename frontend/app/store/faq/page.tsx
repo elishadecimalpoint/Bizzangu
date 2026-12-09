@@ -14,7 +14,7 @@ export default function StoreFaq() {
       <h1 className="h2">Frequently asked questions</h1>
       <div className="mt-6 space-y-3">
         {faqs.map(([q, a]) => (
-          <details key={q} className="card p-5"><summary className="cursor-pointer font-semibold text-navy">{q}</summary><p className="mt-2 text-sm text-slate-600">{a}</p></details>
+          <details key={q} className="card p-5"><summary className="cursor-pointer font-semibold text-ink">{q}</summary><p className="mt-2 text-sm text-slate-600">{a}</p></details>
         ))}
       </div>
     </div>

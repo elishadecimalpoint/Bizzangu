@@ -27,7 +27,7 @@ export default function Ticket({ params }: { params: Promise<{ id: string }> }) 
   const staff = me?.is_bizzangu_staff;
   return (
     <>
-      <Link href={appHref("/support")} className="text-sm text-slate-500 hover:text-navy">← Support</Link>
+      <Link href={appHref("/support")} className="text-sm text-slate-500 hover:text-ink">← Support</Link>
       <PageHeader title={`#${t.id} ${t.subject}`} subtitle={`${t.requester_name || ""} ${t.requester_email ? `<${t.requester_email}>` : ""} · ${t.category}`}
         actions={<><Badge value={t.priority} /><Badge value={t.status} /></>} />
       {error && <div className="mb-4"><Alert>{error}</Alert></div>}
@@ -35,7 +35,7 @@ export default function Ticket({ params }: { params: Promise<{ id: string }> }) 
         <div className="space-y-4 xl:col-span-2">
           {t.messages.map((m: any) => (
             <div key={m.id} className={`card p-4 ${m.is_internal ? "border-amber-300 bg-amber-50" : ""}`}>
-              <p className="text-xs text-slate-500"><strong className="text-navy">{m.author_display}</strong> · {dateTime(m.created_at)}{m.is_internal && " · internal note"}</p>
+              <p className="text-xs text-slate-500"><strong className="text-ink">{m.author_display}</strong> · {dateTime(m.created_at)}{m.is_internal && " · internal note"}</p>
               <p className="mt-2 whitespace-pre-line text-sm">{m.body}</p>
             </div>
           ))}
@@ -51,7 +51,7 @@ export default function Ticket({ params }: { params: Promise<{ id: string }> }) 
           )}
         </div>
         <aside className="card h-fit space-y-4 p-5 text-sm">
-          {t.order_reference && <p>Order: <Link className="text-emerald" href={appHref(`/orders/${t.order}`)}>{t.order_reference}</Link></p>}
+          {t.order_reference && <p>Order: <Link className="text-royal" href={appHref(`/orders/${t.order}`)}>{t.order_reference}</Link></p>}
           {staff && (
             <>
               <div><label className="label">Status</label>

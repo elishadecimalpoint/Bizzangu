@@ -81,3 +81,51 @@ class DashboardView(APIView):
                 "total": clients.filter(is_internal=False).count(),
             } if request.user.is_bizzangu_staff else None,
         })
+
+
+class ChartsView(APIView):
+    """Time series and breakdowns for the dashboard charts."""
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        from datetime import timedelta
+
+        from django.db.models.functions import TruncDate
+        from django.utils import timezone
+
+        ids = accessible_client_ids(request.user)
+        if (c := request.query_params.get("client")) and c.isdigit():
+            ids &= {int(c)}
+        days = min(max(int(request.query_params.get("days", 30) or 30), 7), 365)
+        include_demo = request.query_params.get("include_demo") in ("1", "true", "yes")
+        since = timezone.now() - timedelta(days=days - 1)
+        orders = Order.objects.filter(client_id__in=ids, placed_at__gte=since)
+        if not include_demo:
+            orders = orders.filter(is_demo=False)
+        paid = orders.filter(status__in=PAID_STATUSES)
+
+        currencies = list(paid.values_list("currency", flat=True).distinct())
+        currency = request.query_params.get("currency") or (max(currencies, key=lambda cur: paid.filter(currency=cur).count())
+                                                             if currencies else "USD")
+        by_day = {r["d"]: r for r in paid.filter(currency=currency).annotate(d=TruncDate("placed_at"))
+                  .values("d").annotate(revenue=Sum(F("total") - F("tax"), output_field=DecimalField(max_digits=14, decimal_places=2)),
+                                        orders=Count("id"))}
+        all_by_day = dict(orders.annotate(d=TruncDate("placed_at")).values("d").annotate(n=Count("id")).values_list("d", "n"))
+        series = []
+        for i in range(days):
+            day = (since + timedelta(days=i)).date()
+            r = by_day.get(day, {})
+            series.append({"date": day.isoformat(), "revenue": f"{Decimal(str(r.get('revenue') or 0)):.2f}",
+                           "paid_orders": r.get("orders", 0), "orders": all_by_day.get(day, 0)})
+        top = (OrderItem.objects.filter(order__in=paid.filter(currency=currency), product__isnull=False)
+               .values("product__sku", "product__name")
+               .annotate(units=Sum("quantity"), revenue=Sum(F("unit_price") * F("quantity"), output_field=DecimalField(max_digits=14, decimal_places=2)))
+               .order_by("-revenue")[:5])
+        return Response({
+            "days": days, "currency": currency, "currencies": currencies, "series": series,
+            "by_channel": list(orders.values("channel").annotate(n=Count("id")).order_by("-n")),
+            "by_status": list(orders.values("status").annotate(n=Count("id")).order_by("-n")),
+            "top_products": [{"sku": t["product__sku"], "name": t["product__name"], "units": t["units"],
+                              "revenue": f"{Decimal(str(t['revenue'] or 0)):.2f}"} for t in top],
+        })

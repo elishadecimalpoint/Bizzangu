@@ -17,11 +17,20 @@ docker-compose.yml   Production stack
 
 ## What it does
 
+**Look and feel:** black, royal blue, blue, sky blue and white for the website and dashboard; warm brown and dark brown for the store. Includes scroll animations, a slide-out cart, pop-up notifications, loading placeholders, charts and confetti on a completed order. Animations switch off automatically for visitors who turn on "reduce motion".
+
 **Store and payments**
 - Prices are always calculated on the server; the browser can't change them.
 - Customers pay on Paystack's own page, so card details never reach Bizzangu.
 - An order is marked paid only after Paystack confirms the exact amount and currency, checked server to server (webhook, return page, and a re-check every 15 minutes in case a webhook was missed).
 - Customers get confirmation and shipping emails, can track orders by reference and email, and can send a support request that becomes a ticket.
+- **Customer accounts:** register, sign in, order history, saved address, password reset.
+- **Discount codes** (percentage, fixed amount, free shipping, with minimum spend, expiry, usage limits and once per customer).
+- **Shipping zones** by country, with free-shipping thresholds and delivery estimates.
+- **Tax/VAT** by destination country (only add rates you're legally required to collect).
+- **Stock tracking** per listing ("Only 3 left", sold out, and checkout blocked at zero).
+- **Verified reviews:** only buyers can review a product, and staff approve each review before it's published.
+- **Product image upload** with drag and drop.
 
 **Operations platform**
 - Clients' data is kept apart. Client users see only their own business, and staff see only the clients they're assigned to.
@@ -32,6 +41,12 @@ docker-compose.yml   Production stack
 - Support tickets support internal staff-only notes and email replies.
 - Finance shows profit and loss for each currency separately, plus expenses and agency invoices (with automatic overdue marking).
 - Website enquiries flow in as leads, with a hidden spam trap and rate limiting.
+- **Two-factor sign-in** (authenticator app, QR setup, recovery codes), password reset by email, and password change. Two-factor can't be skipped through the Django admin.
+- **Charts:** revenue over 7, 30 or 90 days, orders by channel, and top products.
+- **CSV exports** of orders, order lines, products, customers, suppliers, expenses and invoices, protected against spreadsheet formula injection.
+- **Invoice PDFs** and a secret link where clients can view an invoice and pay it by card (Paystack).
+- **Website content editor:** blog articles and client testimonials, edited in the dashboard.
+- **Supplier order numbers** recorded on each order line.
 - Every admin action goes into an audit log that can't be changed.
 
 **Bizzangu Connect (marketplace integrations)**
@@ -112,7 +127,12 @@ npm run dev
 ```
 Website: http://localhost:3000 · Store: http://localhost:3000/store · Dashboard: http://localhost:3000/app · Django admin: http://localhost:8000/admin
 
-Tests: `cd backend && python manage.py test apps` (37 tests). CI runs them on PostgreSQL, along with a frontend type check and build, on every push.
+For a ready-made demo instead of `seed_demo`, run `python manage.py seed_e2e`. It creates staff login `wesley` / `Demo-pass-2026!`, client login `maple` / `Client-pass-2026!`, discount code `WELCOME10`, shipping zones, UK VAT and a sample invoice. It works in development only.
+
+**Tests**
+- Backend: `cd backend && python manage.py test apps` (55 tests).
+- Browser: with both servers running and `seed_e2e` loaded, run `cd frontend && npx playwright install chromium && npm run test:e2e` (11 end-to-end tests: shopping and checkout, discounts and VAT, two-factor, orders, uploads, invoices, client isolation).
+- CI runs all of these on every push, plus a PostgreSQL test run, a type check and the production build.
 
 ## Before taking real orders
 

@@ -4,6 +4,7 @@ import { use, useCallback, useEffect, useState } from "react";
 import { useApp } from "@/components/app/context";
 import { ResourceForm } from "@/components/app/form";
 import { Alert, Badge, Loading, Modal, PageHeader } from "@/components/app/ui";
+import { useToast } from "@/components/toast";
 import { api, dateTime, money } from "@/lib/api";
 import { appHref } from "@/lib/urls";
 
@@ -32,7 +33,7 @@ export default function OrderDetail({ params }: { params: Promise<{ id: string }
   if (!o) return error ? <Alert>{error}</Alert> : <Loading />;
   return (
     <>
-      <Link href={appHref("/orders")} className="text-sm text-slate-500 hover:text-navy">← Orders</Link>
+      <Link href={appHref("/orders")} className="text-sm text-slate-500 hover:text-ink">← Orders</Link>
       <PageHeader title={o.reference} subtitle={`${o.channel.replace("_", " ")}${o.external_order_id ? ` · ${o.external_order_id}` : ""} · placed ${dateTime(o.placed_at)}`}
         actions={<Badge value={o.status} />} />
       {o.is_demo && <div className="mb-4"><Alert tone="warn">Demonstration order. Not a real sale.</Alert></div>}
@@ -41,7 +42,7 @@ export default function OrderDetail({ params }: { params: Promise<{ id: string }
 
       {canWrite && o.allowed_next_statuses.length > 0 && (
         <div className="card mb-6 flex flex-wrap items-center gap-2 p-4">
-          <span className="mr-2 text-sm font-semibold text-navy">Next step:</span>
+          <span className="mr-2 text-sm font-semibold text-ink">Next step:</span>
           {o.allowed_next_statuses.map((s: string) => (
             <button key={s} onClick={() => setTarget(s)} className={["cancelled", "refund_pending", "refunded"].includes(s) ? "btn-outline btn-sm" : "btn-primary btn-sm"}>{LABEL[s] || s}</button>
           ))}
@@ -52,30 +53,32 @@ export default function OrderDetail({ params }: { params: Promise<{ id: string }
         <div className="space-y-6 xl:col-span-2">
           <section className="card overflow-x-auto">
             <table className="w-full text-sm">
-              <thead className="bg-mist text-left text-xs uppercase text-slate-500"><tr>
+              <thead className="bg-cloud text-left text-xs uppercase text-slate-500"><tr>
                 <th className="px-4 py-2">Item</th><th className="px-4 py-2 text-right">Qty</th><th className="px-4 py-2 text-right">Price</th>
-                <th className="px-4 py-2 text-right">Cost</th><th className="px-4 py-2 text-right">Total</th></tr></thead>
+                <th className="px-4 py-2 text-right">Cost</th><th className="px-4 py-2 text-right">Total</th><th className="px-4 py-2">Supplier order</th></tr></thead>
               <tbody className="divide-y divide-slate-100">
                 {o.items.map((i: any) => (
                   <tr key={i.id}><td className="px-4 py-2">{i.title}<p className="text-xs text-slate-500">{i.external_sku}{!i.product && " · not linked to catalogue"}</p></td>
                     <td className="px-4 py-2 text-right">{i.quantity}</td><td className="px-4 py-2 text-right">{money(i.unit_price, o.currency)}</td>
-                    <td className="px-4 py-2 text-right text-slate-500">{money(i.line_cost, o.currency)}</td><td className="px-4 py-2 text-right">{money(i.line_total, o.currency)}</td></tr>
+                    <td className="px-4 py-2 text-right text-slate-500">{money(i.line_cost, o.currency)}</td><td className="px-4 py-2 text-right">{money(i.line_total, o.currency)}</td>
+                    <td className="px-4 py-2"><SupplierRef orderId={o.id} item={i} canWrite={!!canWrite} onSaved={setO} /></td></tr>
                 ))}
               </tbody>
             </table>
             <dl className="grid grid-cols-2 gap-x-6 gap-y-1 border-t border-slate-200 p-4 text-sm sm:grid-cols-4">
+              {Number(o.discount_amount) > 0 && <><dt className="text-slate-500">Discount{o.discount_code ? ` (${o.discount_code})` : ""}</dt><dd className="text-royal">−{money(o.discount_amount, o.currency)}</dd></>}
               <dt className="text-slate-500">Shipping</dt><dd>{money(o.shipping_charged, o.currency)}</dd>
               <dt className="text-slate-500">Tax</dt><dd>{money(o.tax, o.currency)}</dd>
               <dt className="text-slate-500">Channel fees</dt><dd>{money(o.channel_fees, o.currency)}</dd>
               <dt className="text-slate-500">Refunded</dt><dd>{money(o.refunded_amount, o.currency)}</dd>
-              <dt className="font-semibold text-navy">Total</dt><dd className="font-semibold">{money(o.total, o.currency)}</dd>
-              <dt className="font-semibold text-navy">Contribution</dt><dd className="font-semibold text-emerald">{money(o.gross_contribution, o.currency)}</dd>
+              <dt className="font-semibold text-ink">Total</dt><dd className="font-semibold">{money(o.total, o.currency)}</dd>
+              <dt className="font-semibold text-ink">Contribution</dt><dd className="font-semibold text-royal">{money(o.gross_contribution, o.currency)}</dd>
             </dl>
           </section>
 
           <section className="card p-5">
             <div className="flex items-center justify-between">
-              <h2 className="font-semibold text-navy">Shipments</h2>
+              <h2 className="font-semibold text-ink">Shipments</h2>
               {canWrite && <button className="btn-outline btn-sm" onClick={() => setShipping(true)}>Add shipment</button>}
             </div>
             {o.shipments.length === 0 ? <p className="mt-3 text-sm text-slate-500">No shipments yet.</p> : (
@@ -95,24 +98,24 @@ export default function OrderDetail({ params }: { params: Promise<{ id: string }
 
         <div className="space-y-6">
           <section className="card p-5 text-sm">
-            <h2 className="font-semibold text-navy">Customer</h2>
+            <h2 className="font-semibold text-ink">Customer</h2>
             <p className="mt-2">{o.customer_name || "—"}</p>
             {o.shipping_address && Object.values(o.shipping_address).some(Boolean) && (
               <address className="mt-2 not-italic text-slate-600">
                 {["line1", "line2", "city", "region", "postcode", "country"].map((k) => o.shipping_address[k]).filter(Boolean).join(", ")}
               </address>
             )}
-            <h2 className="mt-5 font-semibold text-navy">Payment</h2>
+            <h2 className="mt-5 font-semibold text-ink">Payment</h2>
             <p className="mt-2 text-slate-600">{o.payment_source ? `${o.payment_source} · ${o.payment_reference}` : "Not verified yet"}</p>
             {o.paid_at && <p className="text-xs text-slate-500">Paid {dateTime(o.paid_at)}</p>}
-            {o.notes && <><h2 className="mt-5 font-semibold text-navy">Notes</h2><p className="mt-2 whitespace-pre-line text-slate-600">{o.notes}</p></>}
+            {o.notes && <><h2 className="mt-5 font-semibold text-ink">Notes</h2><p className="mt-2 whitespace-pre-line text-slate-600">{o.notes}</p></>}
           </section>
           <section className="card p-5">
-            <h2 className="font-semibold text-navy">History</h2>
+            <h2 className="font-semibold text-ink">History</h2>
             <ol className="mt-3 space-y-3 border-l-2 border-slate-200 pl-4 text-sm">
               {o.status_history.map((h: any, i: number) => (
                 <li key={i}>
-                  <p className="font-medium text-navy">{h.from_status ? `${h.from_status.replace(/_/g, " ")} → ` : ""}{h.to_status.replace(/_/g, " ")}</p>
+                  <p className="font-medium text-ink">{h.from_status ? `${h.from_status.replace(/_/g, " ")} → ` : ""}{h.to_status.replace(/_/g, " ")}</p>
                   <p className="text-xs text-slate-500">{dateTime(h.created_at)} · {h.changed_by_name || h.source}</p>
                   {h.note && <p className="text-xs text-slate-600">{h.note}</p>}
                 </li>
@@ -173,4 +176,22 @@ function TransitionModal({ order, target, onClose, onDone }: { order: any; targe
       </form>
     </Modal>
   );
+}
+
+
+function SupplierRef({ orderId, item, canWrite, onSaved }: { orderId: number; item: any; canWrite: boolean; onSaved: (o: any) => void }) {
+  const [editing, setEditing] = useState(false);
+  const [ref, setRef] = useState(item.supplier_order_ref || "");
+  const toast = useToast();
+  async function save() {
+    try { onSaved(await api(`/api/orders/${orderId}/items/${item.id}/`, { method: "POST", body: { supplier_order_ref: ref } })); setEditing(false); toast({ tone: "ok", text: "Supplier order saved" }); }
+    catch (e: any) { toast({ tone: "error", text: e.message }); }
+  }
+  if (editing) return (
+    <span className="flex gap-1"><input className="input py-1 text-xs" value={ref} onChange={(e) => setRef(e.target.value)} placeholder="e.g. AE-81234" autoFocus />
+      <button className="btn-primary btn-sm" onClick={save}>Save</button></span>
+  );
+  return item.supplier_order_ref
+    ? <button disabled={!canWrite} onClick={() => setEditing(true)} className="font-mono text-xs text-ink hover:text-royal">{item.supplier_order_ref}</button>
+    : canWrite ? <button onClick={() => setEditing(true)} className="text-xs font-semibold text-royal">+ Add</button> : <span className="text-slate-400">—</span>;
 }

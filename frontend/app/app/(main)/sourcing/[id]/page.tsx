@@ -20,26 +20,26 @@ export default function SourcingDetail({ params }: { params: Promise<{ id: strin
   const best = r.quotations.reduce((m: any, q: any) => (q.landed_unit_cost && (!m || Number(q.landed_unit_cost) < Number(m.landed_unit_cost)) ? q : m), null);
   return (
     <>
-      <Link href={appHref("/sourcing")} className="text-sm text-slate-500 hover:text-navy">← Sourcing</Link>
+      <Link href={appHref("/sourcing")} className="text-sm text-slate-500 hover:text-ink">← Sourcing</Link>
       <PageHeader title={r.title} subtitle={`Target ${r.target_quantity} units${r.target_unit_price ? ` at ${money(r.target_unit_price, r.currency)}` : ""}${r.needed_by ? ` · needed by ${dateOnly(r.needed_by)}` : ""}`}
         actions={<><Badge value={r.status} /><button className="btn-primary btn-sm" onClick={() => setAdding(true)}>Add quotation</button></>} />
       {error && <div className="mb-4"><Alert>{error}</Alert></div>}
-      {r.specifications && <div className="card mb-6 p-5 text-sm"><h2 className="font-semibold text-navy">Specifications</h2><p className="mt-2 whitespace-pre-line">{r.specifications}</p></div>}
+      {r.specifications && <div className="card mb-6 p-5 text-sm"><h2 className="font-semibold text-ink">Specifications</h2><p className="mt-2 whitespace-pre-line">{r.specifications}</p></div>}
       <div className="card overflow-x-auto">
         <table className="w-full text-sm">
-          <thead className="bg-mist text-left text-xs uppercase text-slate-500"><tr>
+          <thead className="bg-cloud text-left text-xs uppercase text-slate-500"><tr>
             <th className="px-4 py-2">Supplier</th><th className="px-4 py-2 text-right">Unit price</th><th className="px-4 py-2 text-right">Shipping (total)</th>
             <th className="px-4 py-2 text-right">Landed / unit</th><th className="px-4 py-2 text-right">MOQ</th><th className="px-4 py-2">Lead time</th><th className="px-4 py-2">Terms</th><th /></tr></thead>
           <tbody className="divide-y divide-slate-100">
             {r.quotations.map((q: any) => (
-              <tr key={q.id} className={q.is_selected ? "bg-emerald-50" : ""}>
+              <tr key={q.id} className={q.is_selected ? "bg-royal-50" : ""}>
                 <td className="px-4 py-2 font-medium">{q.supplier_name}{q.sample_available && <span className="badge ml-2 bg-sky-100 text-sky-800">sample</span>}</td>
                 <td className="px-4 py-2 text-right">{money(q.unit_price, q.currency)}</td>
                 <td className="px-4 py-2 text-right">{q.shipping_estimate ? money(q.shipping_estimate, q.currency) : "—"}</td>
-                <td className="px-4 py-2 text-right font-semibold">{q.landed_unit_cost ? money(q.landed_unit_cost, q.currency) : "—"}{best?.id === q.id && <span className="badge ml-2 bg-emerald text-white">lowest</span>}</td>
+                <td className="px-4 py-2 text-right font-semibold">{q.landed_unit_cost ? money(q.landed_unit_cost, q.currency) : "—"}{best?.id === q.id && <span className="badge ml-2 bg-royal text-white">lowest</span>}</td>
                 <td className="px-4 py-2 text-right">{q.minimum_order_qty}</td><td className="px-4 py-2">{q.lead_time_days ? `${q.lead_time_days} days` : "—"}</td>
                 <td className="px-4 py-2 text-xs text-slate-600">{q.terms}</td>
-                <td className="px-4 py-2 text-right">{q.is_selected ? <span className="font-semibold text-emerald">Approved</span> : <button className="btn-outline btn-sm" onClick={() => select(q.id)}>Approve</button>}</td>
+                <td className="px-4 py-2 text-right">{q.is_selected ? <span className="font-semibold text-royal">Approved</span> : <button className="btn-outline btn-sm" onClick={() => select(q.id)}>Approve</button>}</td>
               </tr>
             ))}
           </tbody>

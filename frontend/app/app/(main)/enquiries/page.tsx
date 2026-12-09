@@ -11,7 +11,7 @@ export default function Enquiries() {
       writeRoles={["store_manager", "marketing", "support_agent"]} filters={[{ name: "status", label: "Status", options: STATUS }]}
       columns={[
         { key: "created_at", label: "Received", render: (r) => dateTime(r.created_at) },
-        { key: "name", label: "From", render: (r) => <><p className="font-medium">{r.name}</p><a href={`mailto:${r.email}`} className="text-xs text-emerald">{r.email}</a></> },
+        { key: "name", label: "From", render: (r) => <><p className="font-medium">{r.name}</p><a href={`mailto:${r.email}`} className="text-xs text-royal">{r.email}</a></> },
         { key: "company", label: "Company", render: (r) => <>{r.company || "—"}<p className="text-xs text-slate-500">{r.country}</p></> },
         { key: "service_label", label: "Interest" },
         { key: "message", label: "Message", render: (r) => <p className="max-w-md whitespace-pre-line text-xs text-slate-600">{r.message}</p> },

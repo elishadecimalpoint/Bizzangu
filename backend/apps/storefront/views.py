@@ -7,7 +7,7 @@ from django.db.models import Q
 from django.http import HttpResponse
 from django.utils.decorators import method_decorator
 from django.views import View
-from django.views.decorators.csrf import csrf_exempt
+from django.views.decorators.csrf import csrf_exempt, csrf_protect
 from rest_framework import serializers, status
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
@@ -18,7 +18,19 @@ from apps.products.models import Category
 
 from . import paystack
 from .models import Payment
-from .services import CheckoutError, confirm_payment, create_order, quote, start_payment, store_listings
+from django.db.models import Avg, Count
+
+from .accounts import get_shopper
+from .models import Review, ShippingZone
+from .services import CheckoutError, confirm_payment, create_order, quote, start_payment
+from .services import store_listings as _store_listings
+
+
+def store_listings():
+    approved = Q(product__reviews__status="approved")
+    return _store_listings().prefetch_related("product__images").annotate(
+        avg_rating=Avg("product__reviews__rating", filter=approved),
+        review_count=Count("product__reviews", filter=approved, distinct=True))
 
 logger = logging.getLogger("bizzangu")
 
@@ -30,17 +42,32 @@ class PublicAPIView(APIView):
 
 def product_card(listing):
     p = listing.product
+    images = p.all_image_urls
+    rating = getattr(listing, "avg_rating", None)
     return {
+        "rating": round(float(rating), 1) if rating else None, "review_count": getattr(listing, "review_count", 0) or 0,
+        "in_stock": (listing.quantity > 0) if listing.track_stock else True,
+        "stock_left": listing.quantity if listing.track_stock and 0 < listing.quantity <= 5 else None,
+        "compare_at_price": None,
         "sku": p.sku, "name": listing.title or p.name, "price": str(listing.price), "currency": listing.currency,
         "category": p.category.name if p.category else None,
         "category_slug": p.category.slug if p.category else None,
-        "image": (p.image_urls or [None])[0], "delivery_estimate": p.delivery_estimate, "is_demo": p.is_demo,
+        "image": (images or [None])[0], "delivery_estimate": p.delivery_estimate, "is_demo": p.is_demo,
     }
 
 
 class StoreConfigView(PublicAPIView):
     def get(self, request):
+        from .services import store_client
+
+        try:
+            zones = ShippingZone.objects.filter(client=store_client(), is_active=True)
+        except CheckoutError:
+            zones = []
         return Response({
+            "shipping_zones": [{"name": z.name, "countries": z.countries, "rate": str(z.rate),
+                                "free_over": str(z.free_over) if z.free_over is not None else None,
+                                "delivery_estimate": z.delivery_estimate} for z in zones],
             "currency": settings.STORE_CURRENCY, "flat_shipping": settings.STORE_FLAT_SHIPPING,
             "free_shipping_over": settings.STORE_FREE_SHIPPING_OVER,
             "simulated_checkout": settings.STORE_SIMULATED_CHECKOUT,
@@ -76,7 +103,7 @@ class ProductDetailView(PublicAPIView):
             return Response({"detail": "Not found."}, status=status.HTTP_404_NOT_FOUND)
         p = listing.product
         data = product_card(listing)
-        data.update({"description": p.description, "specifications": p.specifications, "images": p.image_urls})
+        data.update({"description": p.description, "specifications": p.specifications, "images": p.all_image_urls})
         related = store_listings().filter(product__category=p.category).exclude(pk=listing.pk)[:4]
         data["related"] = [product_card(l) for l in related]
         return Response(data)
@@ -92,14 +119,17 @@ class QuoteView(PublicAPIView):
         s = CartItemSerializer(data=request.data.get("items", []), many=True)
         s.is_valid(raise_exception=True)
         try:
-            q = quote(s.validated_data)
+            q = quote(s.validated_data, str(request.data.get("country", ""))[:2],
+                      str(request.data.get("discount_code", ""))[:40], str(request.data.get("email", ""))[:200])
         except CheckoutError as exc:
             return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
         return Response({
             "lines": [{**product_card(l["listing"]), "quantity": l["quantity"], "line_total": str(l["line_total"])}
                       for l in q["lines"]],
-            "subtotal": str(q["subtotal"]), "shipping": str(q["shipping"]), "total": str(q["total"]),
-            "currency": q["currency"],
+            "subtotal": str(q["subtotal"]), "discount": str(q["discount"]), "discount_code": q["discount_code"],
+            "discount_error": q["discount_error"], "shipping": str(q["shipping"]), "tax": str(q["tax"]),
+            "tax_label": q["tax_label"], "total": str(q["total"]), "currency": q["currency"],
+            "delivery_estimate": q["delivery_estimate"], "shipping_zone": q["shipping_zone"],
         })
 
 
@@ -115,6 +145,7 @@ class CheckoutSerializer(serializers.Serializer):
     postcode = serializers.CharField(max_length=20, required=False, allow_blank=True, default="")
     country = serializers.CharField(min_length=2, max_length=2)
     notes = serializers.CharField(max_length=1000, required=False, allow_blank=True, default="")
+    discount_code = serializers.CharField(max_length=40, required=False, allow_blank=True, default="")
     accept_terms = serializers.BooleanField()
 
     def validate_accept_terms(self, v):
@@ -143,7 +174,7 @@ class CheckoutView(PublicAPIView):
         data = dict(s.validated_data)
         items = data.pop("items")
         try:
-            order = create_order(items, data)
+            order = create_order(items, data, shopper=get_shopper(request))
             result = start_payment(order)
         except (CheckoutError, paystack.PaystackError) as exc:
             return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
@@ -154,7 +185,8 @@ def order_summary(order, payment=None):
     return {
         "reference": order.reference, "status": order.status, "status_label": order.get_status_display(),
         "placed_at": order.placed_at, "currency": order.currency, "subtotal": str(order.subtotal),
-        "shipping": str(order.shipping_charged), "total": str(order.total),
+        "shipping": str(order.shipping_charged), "tax": str(order.tax), "discount": str(order.discount_amount),
+        "discount_code": order.discount_code, "total": str(order.total),
         "items": [{"title": i.title, "quantity": i.quantity, "line_total": str(i.line_total)} for i in order.items.all()],
         "shipments": [{"carrier": s.carrier, "tracking_number": s.tracking_number, "tracking_url": s.tracking_url,
                        "status": s.get_status_display(), "shipped_at": s.shipped_at} for s in order.shipments.all()],
@@ -207,7 +239,50 @@ class PaystackWebhookView(View):
         if event.get("event") == "charge.success":
             reference = (event.get("data") or {}).get("reference", "")
             try:
-                confirm_payment(reference)  # re-verifies with Paystack; never trusts the payload alone
+                if reference.startswith("INV-"):
+                    from apps.finance.views import confirm_invoice_payment
+
+                    confirm_invoice_payment(reference)
+                else:
+                    confirm_payment(reference)  # re-verifies with Paystack; never trusts the payload alone
             except (CheckoutError, paystack.PaystackError):
                 logger.warning("Paystack webhook for unknown/unverifiable reference %s", reference)
         return HttpResponse(status=200)
+
+
+class ReviewSerializer(serializers.Serializer):
+    rating = serializers.IntegerField(min_value=1, max_value=5)
+    title = serializers.CharField(max_length=120, required=False, allow_blank=True, default="")
+    body = serializers.CharField(min_length=10, max_length=3000)
+
+
+@method_decorator(csrf_protect, name="post")
+class ProductReviewsView(PublicAPIView):
+    def get(self, request, sku):
+        reviews = Review.objects.filter(product__sku=sku, product__client__code=settings.STORE_CLIENT_CODE,
+                                        status=Review.Status.APPROVED).select_related("shopper")[:50]
+        sh = get_shopper(request)
+        can_review = False
+        if sh is not None:
+            can_review = Order.objects.filter(customer=sh.customer, items__product__sku=sku,
+                                              status__in=["paid", "processing", "supplier_confirmed", "shipped", "in_transit", "delivered"]).exists() \
+                and not Review.objects.filter(product__sku=sku, shopper=sh).exists()
+        return Response({"can_review": can_review, "signed_in": sh is not None, "reviews": [
+            {"rating": r.rating, "title": r.title, "body": r.body, "author": r.shopper.name.split(" ")[0],
+             "created_at": r.created_at, "reply": r.reply, "verified": True} for r in reviews]})
+
+    def post(self, request, sku):
+        sh = get_shopper(request)
+        if sh is None:
+            return Response({"detail": "Sign in to write a review."}, status=401)
+        order = Order.objects.filter(customer=sh.customer, items__product__sku=sku,
+                                     status__in=["paid", "processing", "supplier_confirmed", "shipped", "in_transit", "delivered"]).first()
+        if order is None:
+            return Response({"detail": "Only customers who bought this product can review it."}, status=403)
+        product = order.items.filter(product__sku=sku).first().product
+        if Review.objects.filter(product=product, shopper=sh).exists():
+            return Response({"detail": "You've already reviewed this product."}, status=400)
+        s = ReviewSerializer(data=request.data)
+        s.is_valid(raise_exception=True)
+        Review.objects.create(product=product, shopper=sh, order=order, **s.validated_data)
+        return Response({"ok": True, "message": "Thanks! Your review will appear once it's approved."}, status=201)

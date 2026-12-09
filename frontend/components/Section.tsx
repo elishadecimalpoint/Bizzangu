@@ -1,12 +1,15 @@
-export function PageHero({ eyebrow, title, text }: { eyebrow?: string; title: string; text?: string }) {
+import { Blobs } from "./motion";
+
+export function PageHero({ eyebrow, title, text, tone = "cool", children }: { eyebrow?: string; title: string; text?: string; tone?: "cool" | "warm"; children?: React.ReactNode }) {
   return (
-    <section className="relative overflow-hidden bg-navy">
-      <div className="pointer-events-none absolute inset-0 opacity-30"
-        style={{ backgroundImage: "radial-gradient(circle at 85% 20%, #087F5B 0, transparent 40%), radial-gradient(circle at 10% 90%, #34496b 0, transparent 45%)" }} />
-      <div className="container-x relative py-16 sm:py-20">
-        {eyebrow && <p className="eyebrow !text-emerald-50/80">{eyebrow}</p>}
-        <h1 className="mt-3 max-w-3xl text-4xl font-bold tracking-tight text-white sm:text-5xl">{title}</h1>
-        {text && <p className="mt-5 max-w-2xl text-lg leading-8 text-slate-300">{text}</p>}
+    <section className={`relative overflow-hidden ${tone === "warm" ? "bg-espresso" : "bg-ink"}`}>
+      <Blobs tone={tone} />
+      <div className="grid-bg pointer-events-none absolute inset-0 [mask-image:radial-gradient(ellipse_at_center,black,transparent_75%)]" />
+      <div className="container-x relative py-20 sm:py-24">
+        {eyebrow && <p className="text-xs font-bold uppercase tracking-[0.2em] text-skyb animate-fade-up">{eyebrow}</p>}
+        <h1 className="mt-3 max-w-3xl text-4xl font-extrabold tracking-tight text-white animate-fade-up [animation-delay:80ms] sm:text-5xl">{title}</h1>
+        {text && <p className="mt-5 max-w-2xl text-lg leading-8 text-slate-300 animate-fade-up [animation-delay:160ms]">{text}</p>}
+        {children && <div className="animate-fade-up [animation-delay:240ms]">{children}</div>}
       </div>
     </section>
   );

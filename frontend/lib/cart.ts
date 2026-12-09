@@ -13,13 +13,16 @@ function write(lines: CartLine[]) {
   window.dispatchEvent(new Event(EVENT));
 }
 
+export const openCartDrawer = () => window.dispatchEvent(new Event("bizzangu-cart-open"));
+
 export const cart = {
-  add(line: CartLine) {
+  add(line: CartLine, openDrawer = true) {
     const lines = read();
     const found = lines.find((l) => l.sku === line.sku);
     if (found) found.quantity = Math.min(20, found.quantity + line.quantity);
     else lines.push({ ...line, quantity: Math.min(20, line.quantity) });
     write(lines);
+    if (openDrawer) openCartDrawer();
   },
   set(sku: string, quantity: number) {
     write(read().map((l) => (l.sku === sku ? { ...l, quantity: Math.max(1, Math.min(20, quantity)) } : l)));
@@ -41,3 +44,9 @@ export function useCart() {
   }, []);
   return { lines, ready, count: lines.reduce((n, l) => n + l.quantity, 0) };
 }
+
+const PROMO_KEY = "bizzangu_promo";
+export const promo = {
+  get(): string { try { return localStorage.getItem(PROMO_KEY) || ""; } catch { return ""; } },
+  set(code: string) { try { code ? localStorage.setItem(PROMO_KEY, code) : localStorage.removeItem(PROMO_KEY); } catch { /* ignore */ } },
+};

@@ -71,6 +71,7 @@ services:
       ACME_EMAIL: ${ACME_EMAIL}
     volumes:
       - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - media:/srv/media:ro
       - caddy_data:/data
       - caddy_config:/config
     depends_on: [frontend, backend]
@@ -87,6 +88,7 @@ services:
     volumes:
       - ./deploy/backup.sh:/backup.sh:ro
       - ./backups:/backups
+      - media:/media:ro
     entrypoint: ["/bin/sh", "/backup.sh"]
     depends_on:
       db: { condition: service_healthy }

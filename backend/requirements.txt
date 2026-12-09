@@ -7,3 +7,7 @@ requests>=2.31
 psycopg[binary]>=3.1
 gunicorn>=22.0
 whitenoise>=6.6
+reportlab>=4.0
+pyotp>=2.9
+qrcode>=7.4
+Pillow>=10.0

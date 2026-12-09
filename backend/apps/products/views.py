@@ -49,7 +49,7 @@ class ListingSerializer(serializers.ModelSerializer):
     class Meta:
         model = Listing
         fields = ["id", "product", "channel", "connection", "external_id", "title", "price", "currency",
-                  "quantity", "status", "last_synced_at", "sync_error"]
+                  "quantity", "track_stock", "status", "last_synced_at", "sync_error"]
         read_only_fields = ["last_synced_at", "sync_error"]
 
     def validate(self, attrs):

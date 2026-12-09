@@ -2,7 +2,8 @@
 import { useEffect, useState } from "react";
 import { useApp } from "@/components/app/context";
 import { ResourceForm } from "@/components/app/form";
-import { Alert, Badge, DataTable, Modal, PageHeader, Stat, useList } from "@/components/app/ui";
+import { Alert, Badge, DataTable, ExportButton, Modal, PageHeader, Stat, useList } from "@/components/app/ui";
+import { useToast } from "@/components/toast";
 import { api, dateOnly, money } from "@/lib/api";
 
 const today = () => new Date().toISOString().slice(0, 10);
@@ -20,6 +21,7 @@ export default function Finance() {
   const expenses = useList(`/api/expenses/?${clientQs}`);
   const invoices = useList(`/api/invoices/?${clientQs}`);
   const canWrite = me && ["admin", "store_manager"].includes(me.role);
+  const toast = useToast();
 
   useEffect(() => {
     api(`/api/finance/summary/?${clientQs}start=${start}&end=${end}`).then(setSummary).catch((e) => setError(e.message));
@@ -36,6 +38,7 @@ export default function Finance() {
     <>
       <PageHeader title="Finance" subtitle="Profit and loss from real orders, costs, expenses and invoices. Demo data excluded."
         actions={<>
+          <ExportButton kind="invoices" label="Invoices CSV" /><ExportButton kind="expenses" label="Expenses CSV" />
           <input type="date" className="input w-auto" value={start} onChange={(e) => setStart(e.target.value)} />
           <input type="date" className="input w-auto" value={end} onChange={(e) => setEnd(e.target.value)} />
         </>} />
@@ -56,18 +59,24 @@ export default function Finance() {
 
       <div className="mt-8 grid gap-8 xl:grid-cols-2">
         <section>
-          <div className="mb-3 flex items-center justify-between"><h2 className="font-semibold text-navy">Invoices</h2>
+          <div className="mb-3 flex items-center justify-between"><h2 className="font-semibold text-ink">Invoices</h2>
             {canWrite && <button className="btn-outline btn-sm" onClick={() => setModal("invoice")}>New invoice</button>}</div>
           <DataTable rows={invoices.results} empty="No invoices." columns={[
             { key: "number", label: "Number" }, { key: "client_name", label: "Client" },
             { key: "due_date", label: "Due", render: (r) => dateOnly(r.due_date) },
             { key: "total", label: "Total", render: (r) => money(r.total, r.currency) },
             { key: "status", label: "Status", render: (r) => <Badge value={r.status} /> },
-            { key: "x", label: "", render: (r) => canWrite && ["sent", "overdue"].includes(r.status) && <button className="btn-ghost btn-sm" onClick={() => markPaid(r)}>Mark paid</button> },
+            { key: "x", label: "", render: (r) => (
+              <div className="flex justify-end gap-1">
+                <a href={`/api/invoices/${r.id}/pdf/`} target="_blank" rel="noreferrer" className="btn-ghost btn-sm">PDF</a>
+                {["sent", "overdue", "paid"].includes(r.status) && <button className="btn-ghost btn-sm" onClick={() => { navigator.clipboard?.writeText(r.public_url); toast({ tone: "ok", text: "Payment link copied — send it to the client" }); }}>Copy pay link</button>}
+                {canWrite && r.status === "draft" && <button className="btn-ghost btn-sm" onClick={async () => { await api(`/api/invoices/${r.id}/`, { method: "PATCH", body: { status: "sent" } }); invoices.reload(); }}>Mark sent</button>}
+                {canWrite && ["sent", "overdue"].includes(r.status) && <button className="btn-ghost btn-sm" onClick={() => markPaid(r)}>Mark paid</button>}
+              </div>) },
           ]} />
         </section>
         <section>
-          <div className="mb-3 flex items-center justify-between"><h2 className="font-semibold text-navy">Expenses</h2>
+          <div className="mb-3 flex items-center justify-between"><h2 className="font-semibold text-ink">Expenses</h2>
             {canWrite && <button className="btn-outline btn-sm" onClick={() => setModal("expense")}>Add expense</button>}</div>
           <DataTable rows={expenses.results} empty="No expenses recorded." columns={[
             { key: "date", label: "Date", render: (r) => dateOnly(r.date) }, { key: "category", label: "Category" },

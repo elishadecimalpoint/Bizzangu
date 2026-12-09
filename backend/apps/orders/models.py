@@ -88,6 +88,8 @@ class Order(TenantModel):
     subtotal = models.DecimalField(max_digits=12, decimal_places=2, default=Decimal("0"))
     shipping_charged = models.DecimalField(max_digits=12, decimal_places=2, default=Decimal("0"))
     tax = models.DecimalField(max_digits=12, decimal_places=2, default=Decimal("0"))
+    discount_amount = models.DecimalField(max_digits=12, decimal_places=2, default=Decimal("0"))
+    discount_code = models.CharField(max_length=40, blank=True)
     channel_fees = models.DecimalField(max_digits=12, decimal_places=2, default=Decimal("0"),
                                        help_text="Marketplace / gateway fees")
     total = models.DecimalField(max_digits=12, decimal_places=2, default=Decimal("0"))
@@ -116,7 +118,7 @@ class Order(TenantModel):
 
     def recalculate_totals(self, save=True):
         self.subtotal = sum((i.line_total for i in self.items.all()), Decimal("0"))
-        self.total = self.subtotal + self.shipping_charged + self.tax
+        self.total = self.subtotal - self.discount_amount + self.shipping_charged + self.tax
         if save:
             self.save(update_fields=["subtotal", "total", "updated_at"])
 

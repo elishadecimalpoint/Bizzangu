@@ -7,7 +7,7 @@ const VERIF: [string, string][] = [["unverified", "Unverified"], ["in_review", "
 
 export default function Suppliers() {
   return (
-    <ResourcePage title="Suppliers" subtitle="Supplier directory, verification and contacts." endpoint="/api/suppliers/"
+    <ResourcePage exportKind="suppliers" title="Suppliers" subtitle="Supplier directory, verification and contacts." endpoint="/api/suppliers/"
       writeRoles={["supplier_coordinator", "product_researcher", "store_manager"]} createLabel="Add supplier"
       filters={[{ name: "source", label: "Source", options: SOURCES }, { name: "verification_status", label: "Verification", options: VERIF }]}
       columns={[

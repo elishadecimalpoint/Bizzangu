@@ -1,3 +1,4 @@
+import secrets
 from decimal import Decimal
 
 from django.db import models
@@ -32,6 +33,10 @@ class Expense(TenantModel):
         ordering = ["-date", "-id"]
 
 
+def _token():
+    return secrets.token_urlsafe(24)
+
+
 class Invoice(TenantModel):
     """Agency (Model A) invoices to clients: monthly fees, projects, hourly work."""
 
@@ -52,6 +57,8 @@ class Invoice(TenantModel):
     notes = models.TextField(blank=True)
     paid_at = models.DateField(null=True, blank=True)
     payment_reference = models.CharField(max_length=120, blank=True)
+    public_token = models.CharField(max_length=48, unique=True, default=_token, editable=False,
+                                    help_text="Secret link that lets the client view and pay this invoice")
 
     class Meta:
         ordering = ["-issue_date", "-id"]
@@ -73,3 +80,14 @@ class InvoiceLine(models.Model):
     @property
     def amount(self):
         return (self.quantity * self.unit_price).quantize(Decimal("0.01"))
+
+
+class InvoicePayment(models.Model):
+    invoice = models.ForeignKey(Invoice, on_delete=models.PROTECT, related_name="payments")
+    reference = models.CharField(max_length=80, unique=True)
+    amount_minor = models.PositiveBigIntegerField()
+    currency = models.CharField(max_length=3)
+    status = models.CharField(max_length=10, default="initiated")  # initiated | success | failed | mismatch
+    created_at = models.DateTimeField(auto_now_add=True)
+    verified_at = models.DateTimeField(null=True, blank=True)
+    gateway_response = models.JSONField(default=dict, blank=True)

@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { useApp } from "@/components/app/context";
-import { Alert, Badge, DataTable, Modal, PageHeader, Pager, useList } from "@/components/app/ui";
+import { Alert, Badge, DataTable, ExportButton, Modal, PageHeader, Pager, useList } from "@/components/app/ui";
 import { api, dateTime, money } from "@/lib/api";
 import { appHref } from "@/lib/urls";
 
@@ -19,7 +19,7 @@ export default function Orders() {
   return (
     <>
       <PageHeader title="Orders" subtitle="Every order across your store and connected channels."
-        actions={canCreate && <button className="btn-primary" onClick={() => setCreating(true)}>New manual order</button>} />
+        actions={<><ExportButton kind="orders" /><ExportButton kind="order-items" label="Export lines" />{canCreate && <button className="btn-primary" onClick={() => setCreating(true)}>+ New manual order</button>}</>} />
       <div className="mb-4 flex flex-wrap gap-2">
         <input className="input max-w-xs" placeholder="Search reference, customer…" value={q} onChange={(e) => setQ(e.target.value)} />
         <select className="input max-w-[200px]" value={status} onChange={(e) => setStatus(e.target.value)}>

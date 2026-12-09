@@ -32,7 +32,7 @@ export default function Terms() {
         <p>Nothing in these terms limits liability that cannot be limited by law. Otherwise, our liability for a store order is limited
           to the amount you paid for that order.</p>
         <h2>7. Contact</h2>
-        <p>Questions about these terms: <a className="text-emerald" href={`mailto:${company.email}`}>{company.email}</a>.</p>
+        <p>Questions about these terms: <a className="text-royal" href={`mailto:${company.email}`}>{company.email}</a>.</p>
       </article>
     </>
   );

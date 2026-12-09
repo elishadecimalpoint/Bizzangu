@@ -8,7 +8,7 @@ const PRODUCT_STATUS: [string, string][] = [["research", "In research"], ["appro
 
 export default function Products() {
   return (
-    <ResourcePage title="Products" subtitle="Central catalogue: where each product is sourced and where it is sold." endpoint="/api/products/"
+    <ResourcePage exportKind="products" title="Products" subtitle="Central catalogue: where each product is sourced and where it is sold." endpoint="/api/products/"
       writeRoles={["store_manager", "product_researcher", "client_owner"]} createLabel="Add product" rowHref={(r) => appHref(`/products/${r.id}`)}
       searchPlaceholder="SKU, name…" filters={[{ name: "status", label: "Status", options: PRODUCT_STATUS }]}
       columns={[

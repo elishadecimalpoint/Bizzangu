@@ -10,7 +10,7 @@ export default function Clients() {
     <ResourcePage title="Clients" subtitle="Businesses Bizzangu serves, plus Bizzangu's own store." endpoint="/api/clients/" needsClient={false}
       writeRoles={[]} createLabel="Add client" filters={[{ name: "status", label: "Status", options: STATUS }]}
       columns={[
-        { key: "code", label: "Code" }, { key: "business_name", label: "Business", render: (r) => <>{r.business_name}{r.is_internal && <span className="badge ml-2 bg-navy text-white">internal</span>}</> },
+        { key: "code", label: "Code" }, { key: "business_name", label: "Business", render: (r) => <>{r.business_name}{r.is_internal && <span className="badge ml-2 bg-ink text-white">internal</span>}</> },
         { key: "country", label: "Country" }, { key: "contact_person", label: "Contact" },
         { key: "service_package_name", label: "Package" },
         { key: "monthly_fee", label: "Monthly fee", render: (r) => (r.monthly_fee ? money(r.monthly_fee, r.currency) : "—") },

@@ -41,7 +41,7 @@ export default function Privacy() {
           after 24 months. Marketplace buyers' data is deleted when the marketplace notifies us of a deletion request.</p>
         <h2>Your rights</h2>
         <p>You may ask to access, correct or delete your personal data, object to processing, or request a copy. Email{" "}
-          <a className="text-emerald" href={`mailto:${company.email}`}>{company.email}</a>. You may also complain to your data protection
+          <a className="text-royal" href={`mailto:${company.email}`}>{company.email}</a>. You may also complain to your data protection
           authority.</p>
         <h2>Security</h2>
         <p>We use encrypted connections, encrypt stored marketplace credentials, separate each client's data, and log administrative

@@ -69,12 +69,12 @@ class OrderSerializer(serializers.ModelSerializer):
         model = Order
         fields = ["id", "client", "reference", "channel", "connection", "external_order_id", "customer",
                   "customer_name", "status", "allowed_next_statuses", "currency", "subtotal",
-                  "shipping_charged", "tax", "channel_fees", "total", "refunded_amount", "total_cost",
+                  "shipping_charged", "tax", "discount_amount", "discount_code", "channel_fees", "total", "refunded_amount", "total_cost",
                   "gross_contribution", "payment_reference", "payment_source", "payment_verified_by",
                   "paid_at", "shipping_address", "placed_at", "notes", "is_demo", "items",
                   "status_history", "shipments", "created_at", "updated_at"]
         # Status and payment fields change only through the /transition/ action.
-        read_only_fields = ["reference", "status", "subtotal", "total", "refunded_amount", "payment_reference",
+        read_only_fields = ["reference", "status", "subtotal", "total", "refunded_amount", "discount_amount", "discount_code", "payment_reference",
                             "payment_source", "payment_verified_by", "paid_at", "connection"]
         extra_kwargs = {"client": {"required": False}}
 
@@ -138,6 +138,30 @@ class OrderViewSet(TenantScopedViewSet):
     search_fields = ["reference", "external_order_id", "customer__name", "customer__email"]
     ordering_fields = ["placed_at", "total", "status"]
     http_method_names = ["get", "post", "patch", "head", "options"]  # orders are never deleted
+
+    @action(detail=True, methods=["post"], url_path=r"items/(?P<item_id>\d+)")
+    def update_item(self, request, pk=None, item_id=None):
+        """Record the supplier's order number and actual cost for one line."""
+        order = self.get_object()
+        item = order.items.filter(pk=item_id).first()
+        if item is None:
+            return Response({"detail": "Item not found."}, status=status.HTTP_404_NOT_FOUND)
+        changes = {}
+        if "supplier_order_ref" in request.data:
+            item.supplier_order_ref = str(request.data["supplier_order_ref"])[:120]
+            changes["supplier_order_ref"] = item.supplier_order_ref
+        for f in ("unit_cost", "unit_shipping_cost"):
+            if f in request.data and request.data[f] not in ("", None):
+                try:
+                    from decimal import Decimal
+
+                    setattr(item, f, Decimal(str(request.data[f])))
+                    changes[f] = str(getattr(item, f))
+                except Exception:
+                    return Response({f: "Enter a number."}, status=status.HTTP_400_BAD_REQUEST)
+        item.save()
+        audit.record("orderitem.update", order, changes=changes, summary=f"{order.reference}: {item.title}")
+        return Response(self.get_serializer(self.get_queryset().get(pk=order.pk)).data)
 
     @action(detail=True, methods=["post"])
     def transition(self, request, pk=None):

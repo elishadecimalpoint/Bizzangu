@@ -1,10 +1,13 @@
 from datetime import date
+
+from django.conf import settings
 from decimal import Decimal
 
 from django.db import transaction
 from django.db.models import DecimalField, F, Sum
 from django.db.models.functions import Coalesce
 from rest_framework import serializers
+from rest_framework.decorators import action
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -40,11 +43,15 @@ class InvoiceSerializer(serializers.ModelSerializer):
     lines = InvoiceLineSerializer(many=True)
     total = serializers.DecimalField(max_digits=12, decimal_places=2, read_only=True)
     client_name = serializers.CharField(source="client.business_name", read_only=True)
+    public_url = serializers.SerializerMethodField()
+
+    def get_public_url(self, o):
+        return f"{settings.SITE_URL.rstrip('/')}/invoice/{o.public_token}"
 
     class Meta:
         model = Invoice
         fields = ["id", "client", "client_name", "number", "issue_date", "due_date", "period_start", "period_end",
-                  "currency", "status", "notes", "paid_at", "payment_reference", "lines", "total", "created_at"]
+                  "currency", "status", "notes", "paid_at", "payment_reference", "lines", "total", "public_url", "created_at"]
         read_only_fields = ["number"]
 
     @transaction.atomic
@@ -86,6 +93,10 @@ class InvoiceViewSet(TenantScopedViewSet):
     read_roles = {Role.STORE_MANAGER, Role.DATA_ANALYST, Role.CLIENT_OWNER}
     filterset_fields = ["status", "currency"]
     search_fields = ["number", "client__business_name"]
+
+    @action(detail=True, methods=["get"])
+    def pdf(self, request, pk=None):
+        return _pdf_response(self.get_object())
 
 
 class FinanceSummaryView(APIView):
@@ -135,3 +146,105 @@ class FinanceSummaryView(APIView):
         z = Decimal("0")
         return {"currency": cur, "revenue": z, "fees": z, "refunds": z, "cost_of_goods": z, "expenses": z,
                 "invoiced": z, "invoice_paid": z}
+
+
+# ----------------------------------------------------------------- PDFs and online payment
+import logging  # noqa: E402
+import secrets  # noqa: E402
+
+from django.http import HttpResponse  # noqa: E402
+from django.utils import timezone  # noqa: E402
+from rest_framework.decorators import action  # noqa: E402
+from rest_framework.permissions import AllowAny  # noqa: E402
+
+from apps.core import audit  # noqa: E402
+from apps.storefront import paystack  # noqa: E402
+
+from .documents import amount_minor, invoice_pdf  # noqa: E402
+from .models import InvoicePayment  # noqa: E402
+
+logger = logging.getLogger("bizzangu")
+
+
+def _pdf_response(inv):
+    resp = HttpResponse(invoice_pdf(inv), content_type="application/pdf")
+    resp["Content-Disposition"] = f'inline; filename="{inv.number}.pdf"'
+    return resp
+
+
+
+
+def public_invoice_data(inv):
+    return {"number": inv.number, "client": inv.client.business_name, "issue_date": inv.issue_date, "due_date": inv.due_date,
+            "currency": inv.currency, "status": inv.status, "status_label": inv.get_status_display(), "total": str(inv.total),
+            "lines": [{"description": l.description, "quantity": str(l.quantity), "unit_price": str(l.unit_price),
+                       "amount": str(l.amount)} for l in inv.lines.all()],
+            "can_pay": inv.status in ("sent", "overdue") and bool(settings.PAYSTACK_SECRET_KEY)}
+
+
+def confirm_invoice_payment(reference):
+    p = InvoicePayment.objects.select_related("invoice").filter(reference=reference).first()
+    if p is None:
+        return None
+    if p.status == "success":
+        return p
+    data = paystack.verify(reference)
+    p.gateway_response = {k: data.get(k) for k in ("status", "amount", "currency", "id", "channel")}
+    if data.get("status") == "success":
+        if int(data.get("amount", -1)) != p.amount_minor or data.get("currency") != p.currency:
+            p.status = "mismatch"
+        else:
+            p.status, p.verified_at = "success", timezone.now()
+            inv = p.invoice
+            if inv.status != Invoice.Status.PAID:
+                inv.status, inv.paid_at, inv.payment_reference = Invoice.Status.PAID, timezone.localdate(), f"paystack:{reference}"
+                inv.save(update_fields=["status", "paid_at", "payment_reference", "updated_at"])
+                audit.record("invoice.paid_online", inv, summary=f"{inv.number} paid via Paystack")
+    elif data.get("status") in ("failed", "reversed", "abandoned"):
+        p.status = "failed"
+    p.save()
+    return p
+
+
+class PublicInvoiceView(APIView):
+    """Secret-link invoice view for clients: see it, download the PDF, pay by card."""
+
+    authentication_classes = []
+    permission_classes = [AllowAny]
+
+    def get_invoice(self, token):
+        return Invoice.objects.select_related("client").prefetch_related("lines") \
+            .exclude(status__in=[Invoice.Status.DRAFT, Invoice.Status.VOID]).filter(public_token=token).first()
+
+    def get(self, request, token, mode=None):
+        inv = self.get_invoice(token)
+        if inv is None:
+            return Response({"detail": "Invoice not found."}, status=404)
+        if mode == "pdf":
+            return _pdf_response(inv)
+        if mode == "verify":
+            try:
+                confirm_invoice_payment(request.query_params.get("reference", ""))
+            except paystack.PaystackError as exc:
+                return Response({"detail": str(exc)}, status=502)
+            inv.refresh_from_db()
+        return Response(public_invoice_data(inv))
+
+    def post(self, request, token, mode=None):
+        inv = self.get_invoice(token)
+        if inv is None or mode != "pay":
+            return Response({"detail": "Invoice not found."}, status=404)
+        if inv.status not in (Invoice.Status.SENT, Invoice.Status.OVERDUE):
+            return Response({"detail": "This invoice can't be paid online."}, status=400)
+        email = inv.client.email or str(request.data.get("email", ""))
+        if not email:
+            return Response({"detail": "Enter the email to send the receipt to."}, status=400)
+        ref = f"{inv.number}-{secrets.token_hex(3).upper()}"
+        try:
+            data = paystack.initialize(email=email, amount_minor=amount_minor(inv.total), currency=inv.currency,
+                                       reference=ref, metadata={"invoice": inv.number},
+                                       callback_url=f"{settings.SITE_URL.rstrip('/')}/invoice/{inv.public_token}")
+        except paystack.PaystackError as exc:
+            return Response({"detail": str(exc)}, status=400)
+        InvoicePayment.objects.create(invoice=inv, reference=ref, amount_minor=amount_minor(inv.total), currency=inv.currency)
+        return Response({"redirect_url": data["authorization_url"], "reference": ref})

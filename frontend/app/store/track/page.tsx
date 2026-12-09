@@ -23,7 +23,7 @@ function Track() {
   const idx = order ? STEPS.indexOf(order.status) : -1;
   return (
     <div className="container-x max-w-2xl py-12">
-      <h1 className="text-3xl font-bold text-navy">Track your order</h1>
+      <h1 className="text-3xl font-extrabold text-espresso">Track your order</h1>
       <form onSubmit={submit} className="card mt-6 grid gap-4 p-6 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
         <div><label className="label" htmlFor="reference">Order reference</label><input id="reference" name="reference" required defaultValue={params.get("reference") || ""} className="input" placeholder="BZ-…" /></div>
         <div><label className="label" htmlFor="email">Email used at checkout</label><input id="email" name="email" type="email" required className="input" /></div>
@@ -32,21 +32,21 @@ function Track() {
       {error && <p className="mt-4 rounded bg-red-50 p-3 text-sm text-red-700">{error}</p>}
       {order && (
         <div className="card mt-6 p-6">
-          <div className="flex justify-between"><h2 className="font-semibold text-navy">{order.reference}</h2><span className="badge bg-emerald-50 text-emerald">{order.status_label}</span></div>
+          <div className="flex justify-between"><h2 className="font-semibold text-ink">{order.reference}</h2><span className="badge bg-royal-50 text-royal">{order.status_label}</span></div>
           <p className="text-sm text-slate-500">Placed {dateOnly(order.placed_at)}</p>
           {idx >= 0 && (
             <ol className="mt-6 grid grid-cols-7 gap-1 text-center text-[11px]">
               {STEPS.map((s, i) => (
-                <li key={s}><div className={`mx-auto h-2 rounded-full ${i <= idx ? "bg-emerald" : "bg-slate-200"}`} /><span className={i <= idx ? "text-navy" : "text-slate-400"}>{LABELS[s]}</span></li>
+                <li key={s}><div className={`mx-auto h-2 rounded-full ${i <= idx ? "bg-royal" : "bg-slate-200"}`} /><span className={i <= idx ? "text-ink" : "text-slate-400"}>{LABELS[s]}</span></li>
               ))}
             </ol>
           )}
           {["cancelled", "refund_pending", "refunded"].includes(order.status) && <p className="mt-4 text-sm text-slate-600">This order is {order.status_label.toLowerCase()}.</p>}
           {order.shipments.length > 0 && (
             <div className="mt-6">
-              <h3 className="text-sm font-semibold text-navy">Shipments</h3>
+              <h3 className="text-sm font-semibold text-ink">Shipments</h3>
               {order.shipments.map((s: any, i: number) => (
-                <p key={i} className="mt-1 text-sm">{s.carrier || "Courier"}: {s.tracking_url ? <a href={s.tracking_url} className="text-emerald underline" target="_blank" rel="noreferrer">{s.tracking_number}</a> : s.tracking_number} · {s.status}</p>
+                <p key={i} className="mt-1 text-sm">{s.carrier || "Courier"}: {s.tracking_url ? <a href={s.tracking_url} className="text-royal underline" target="_blank" rel="noreferrer">{s.tracking_number}</a> : s.tracking_number} · {s.status}</p>
               ))}
             </div>
           )}

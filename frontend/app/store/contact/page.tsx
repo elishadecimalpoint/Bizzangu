@@ -17,9 +17,9 @@ export default function StoreContact() {
   }
   return (
     <div className="container-x max-w-2xl py-12">
-      <h1 className="text-3xl font-bold text-navy">Contact support</h1>
+      <h1 className="text-3xl font-bold text-ink">Contact support</h1>
       <p className="mt-2 text-slate-600">Questions about an order, a return or a product? We reply by email, usually within one business day.</p>
-      {done ? <p className="card mt-6 border-emerald bg-emerald-50 p-6">{done}</p> : (
+      {done ? <p className="card mt-6 border-royal bg-royal-50 p-6">{done}</p> : (
         <form onSubmit={submit} className="card mt-6 space-y-4 p-6">
           <div className="grid gap-4 sm:grid-cols-2">
             <div><label className="label" htmlFor="name">Name *</label><input id="name" name="name" required className="input" /></div>

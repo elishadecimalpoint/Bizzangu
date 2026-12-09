@@ -10,6 +10,9 @@ while true; do
   else
     echo "Backup FAILED at $STAMP" >&2
   fi
+  # Uploaded images
+  tar -czf "/backups/media-$STAMP.tar.gz" -C /media . 2>/dev/null || true
+  find /backups -name 'media-*.tar.gz' -mtime +"${BACKUP_KEEP_DAYS:-14}" -delete
   find /backups -name 'bizzangu-*.dump' -mtime +"${BACKUP_KEEP_DAYS:-14}" -delete
   sleep 86400
 done

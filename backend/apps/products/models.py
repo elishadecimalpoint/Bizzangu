@@ -56,6 +56,14 @@ class Product(TenantModel):
         return f"{self.sku} · {self.name}"
 
     @property
+    def all_image_urls(self):
+        """Uploaded images first, then any external image links."""
+        from django.conf import settings as dj
+
+        uploaded = [f"{dj.MEDIA_URL}{img.image.name}" for img in self.images.all()]
+        return uploaded + list(self.image_urls or [])
+
+    @property
     def primary_offer(self):
         return self.supplier_offers.filter(is_primary=True).first() or self.supplier_offers.first()
 
@@ -122,6 +130,7 @@ class Listing(TenantModel):
     price = models.DecimalField(max_digits=12, decimal_places=2)
     currency = models.CharField(max_length=3, default="USD")
     quantity = models.IntegerField(default=0)
+    track_stock = models.BooleanField(default=False, help_text="Reduce quantity on each sale and stop selling at zero")
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.DRAFT)
     last_synced_at = models.DateTimeField(null=True, blank=True)
     sync_error = models.TextField(blank=True)
@@ -135,3 +144,21 @@ class Listing(TenantModel):
 
     def __str__(self):
         return f"{self.product.sku} on {self.get_channel_display()}"
+
+
+def product_image_path(instance, filename):
+    import os
+    import uuid
+
+    ext = os.path.splitext(filename)[1].lower()[:5] or ".jpg"
+    return f"products/{instance.product.client_id}/{instance.product_id}/{uuid.uuid4().hex}{ext}"
+
+
+class ProductImage(TenantModel):
+    product = models.ForeignKey(Product, on_delete=models.CASCADE, related_name="images")
+    image = models.ImageField(upload_to=product_image_path)
+    alt = models.CharField(max_length=200, blank=True)
+    sort_order = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        ordering = ["sort_order", "id"]

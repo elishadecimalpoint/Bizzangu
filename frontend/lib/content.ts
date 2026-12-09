@@ -137,21 +137,3 @@ export const faqs = [
   { q: "Can I see my data?", a: "Yes. Every client gets a login to the Bizzangu platform with their own orders, products, suppliers, reports and support requests." },
   { q: "How quickly can we start?", a: "Typically within one to two weeks of agreeing the scope, depending on the number of stores and products." },
 ];
-
-export const posts = [
-  { slug: "landed-cost-before-listing", title: "Work out your landed cost before you list a product", date: "2026-11-10",
-    excerpt: "Supplier price is only the start. Here is how to add shipping, fees and refunds to see your real margin.",
-    body: ["Many new sellers price a product by doubling the supplier price. That ignores shipping, marketplace or payment fees, packaging, advertising and refunds, and it is why so many stores sell a lot but make little.",
-      "Start with the supplier's unit price and add the shipping cost per unit. Then add the fees your sales channel charges, typically a percentage of the selling price. Finally, allow for refunds and returns based on your category's history.",
-      "The difference between your selling price and that total is your gross contribution. If it does not cover advertising and leave a profit, the product is not ready to list. On the Bizzangu platform, every product shows this calculation automatically from its supplier offers."] },
-  { slug: "why-official-integrations", title: "Why we only use official marketplace integrations", date: "2026-10-22",
-    excerpt: "Sharing passwords with an agency is risky. Official authorisation is safer for you and for your account.",
-    body: ["Marketplaces such as Amazon, eBay and Shopify provide authorisation flows that let a service provider access only what it needs, without ever seeing your password.",
-      "You approve access from your own account, you can see exactly which permissions were granted, and you can revoke access at any time. Your account stays in your name and under your control.",
-      "Bizzangu Connect is built entirely on these official flows. Tokens are stored encrypted, each client's connections are isolated, and every synchronisation is logged."] },
-  { slug: "dropshipping-rules", title: "Dropshipping on marketplaces: know the rules first", date: "2026-09-30",
-    excerpt: "Amazon and eBay both allow dropshipping, but only under conditions. Here is what to check.",
-    body: ["Marketplaces generally require you to be the seller of record, to identify yourself on packing slips and invoices, and to remain responsible for returns and customer service.",
-      "Buying from another retailer and having them ship directly to your customer is often not allowed. Working with a supplier who ships unbranded parcels on your behalf usually is, provided you meet the other rules.",
-      "Always read the current policy for each marketplace before listing supplier-fulfilled products. Policies change, and breaking them can cost you your account."] },
-];
