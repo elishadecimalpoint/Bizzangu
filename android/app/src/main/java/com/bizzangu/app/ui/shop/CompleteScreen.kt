@@ -66,7 +66,7 @@ fun CompleteScreen(nav: NavHostController, reference: String) {
                     Spacer(Modifier.height(14.dp))
                     Text(if (paid) "Thank you — order confirmed!" else "Waiting for payment", style = MaterialTheme.typography.headlineSmall, color = Color.White, textAlign = TextAlign.Center)
                     Text(if (paid) "We've emailed your receipt. We'll email tracking as soon as it ships."
-                         else "If you completed payment, tap "Check payment again" in a moment. Otherwise you can try again from your cart.",
+                         else "If you completed payment, tap ‘Check payment again’ in a moment. Otherwise you can try again from your cart.",
                         color = Color.White.copy(alpha = 0.85f), textAlign = TextAlign.Center)
                 }
                 Column(Modifier.padding(16.dp)) {
