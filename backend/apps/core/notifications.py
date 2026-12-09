@@ -79,3 +79,11 @@ def shopper_password_reset(shopper, link):
     body = (f"Hello {shopper.name},\n\nReset your Bizzangu Store password here (valid for 24 hours):\n{link}\n\n"
             f"If you didn't ask for this, you can ignore this email.\n\nBizzangu Store")
     return _send("Reset your Bizzangu Store password", body, [shopper.email])
+
+
+def purchase_needs_review(po, extra=""):
+    to = list(getattr(settings, "PROCUREMENT_ALERT_EMAILS", []) or settings.ENQUIRY_NOTIFY_EMAILS)
+    body = (f"Supplier order {po.reference} for customer order {po.order.reference} needs attention.\n\n"
+            f"Supplier: {po.supplier or 'not linked'}\nReason: {extra or po.review_reason}\n\n"
+            f"Open it: {settings.APP_URL}/purchasing")
+    return _send(f"Action needed: {po.reference}", body, to)

@@ -30,7 +30,7 @@ class Command(BaseCommand):
         while self.running:
             started = time.monotonic()
             close_old_connections()
-            for job in (self.sync_marketplaces, self.recheck_payments, self.housekeeping):
+            for job in (self.sync_marketplaces, self.recheck_payments, self.purchasing, self.housekeeping):
                 try:
                     job()
                 except Exception:
@@ -44,6 +44,12 @@ class Command(BaseCommand):
 
     def sync_marketplaces(self):
         call_command("sync_connections")
+
+    def purchasing(self):
+        """Place pending supplier orders, retry failures, and pull tracking numbers."""
+        from apps.procurement.services import run_due
+
+        run_due()
 
     def recheck_payments(self):
         """Catch payments whose webhook was missed: re-verify recent initiated Paystack payments."""

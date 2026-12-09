@@ -10,11 +10,15 @@ class Platform(models.TextChoices):
     AMAZON = "amazon", "Amazon"
     ALIEXPRESS = "aliexpress", "AliExpress"
     ALIBABA = "alibaba", "Alibaba.com"
+    CJ = "cjdropshipping", "CJdropshipping"
+    BIGBUY = "bigbuy", "BigBuy"
     DEMO = "demo", "Demo marketplace (test data)"
 
 
 SALES_PLATFORMS = {Platform.WOOCOMMERCE, Platform.SHOPIFY, Platform.EBAY, Platform.AMAZON, Platform.DEMO}
-SOURCING_PLATFORMS = {Platform.ALIEXPRESS, Platform.ALIBABA}
+SOURCING_PLATFORMS = {Platform.ALIEXPRESS, Platform.ALIBABA, Platform.CJ, Platform.BIGBUY}
+# Suppliers Bizzangu can buy from automatically through their APIs
+ORDERING_PLATFORMS = {Platform.CJ, Platform.BIGBUY}
 
 
 class SalesChannel(models.TextChoices):

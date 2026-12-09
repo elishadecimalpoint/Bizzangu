@@ -48,6 +48,7 @@ jobs:
       STORE_SHOW_DEMO: "true"
       STORE_SIMULATED_CHECKOUT: "true"
       CSRF_TRUSTED_ORIGINS: http://localhost:3000
+      LOGIN_RATE: 1000/minute      # the browser tests sign in many times a minute
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

@@ -11,6 +11,7 @@ from apps.enquiries.views import EnquiryViewSet, PublicEnquiryView
 from apps.finance.views import ExpenseViewSet, FinanceSummaryView, InvoiceViewSet, PublicInvoiceView
 from apps.storefront.manage_api import (DiscountViewSet, ProductImageViewSet, ReviewModerationViewSet,
                                        ShippingZoneViewSet, TaxRateViewSet)
+from apps.procurement.views import PurchaseOrderViewSet
 from apps.sourcing.views import QuotationViewSet, SourcingRequestViewSet
 from apps.support.views import StoreContactView, TicketViewSet
 from apps.orders.views import CustomerViewSet, OrderViewSet, ShipmentViewSet
@@ -41,6 +42,7 @@ router.register("tax-rates", TaxRateViewSet, basename="tax-rate")
 router.register("reviews", ReviewModerationViewSet, basename="review")
 router.register("product-images", ProductImageViewSet, basename="product-image")
 router.register("blog-posts", BlogPostViewSet, basename="blog-post")
+router.register("purchase-orders", PurchaseOrderViewSet, basename="purchase-order")
 router.register("testimonials", TestimonialViewSet, basename="testimonial")
 
 urlpatterns = [

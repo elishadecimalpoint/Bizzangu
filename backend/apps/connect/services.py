@@ -2,6 +2,7 @@
 import logging
 import secrets
 from datetime import timedelta
+from decimal import Decimal
 
 from django.db import IntegrityError, transaction
 from django.utils import timezone
@@ -41,6 +42,73 @@ def start_authorisation(*, user, client, platform, store_url=""):
     state = OAuthState.objects.create(state=secrets.token_urlsafe(32), client=client, platform=platform,
                                       user=user, extra={"store_url": store_url})
     return adapter_cls.authorization_url(state.state, store_url=store_url), None
+
+
+def connect_supplier(*, user, client, platform, api_key, is_sandbox=False):
+    """API-key suppliers (CJ, BigBuy): validate the key, store it encrypted, create the linked Supplier."""
+    from apps.suppliers.models import Supplier
+
+    adapter_cls = get_adapter_class(platform)
+    if not api_key or len(api_key.strip()) < 8:
+        raise AdapterError("Paste the API key from your supplier account.")
+    probe = MarketplaceConnection(client=client, platform=platform, is_sandbox=is_sandbox)
+    tokens = adapter_cls(probe).connect_api_key(api_key)
+    now = timezone.now()
+    conn = MarketplaceConnection.objects.filter(client=client, platform=platform).first() or \
+        MarketplaceConnection(client=client, platform=platform)
+    conn.display_name = f"{adapter_cls.label}{' (sandbox)' if is_sandbox else ''}"
+    conn.status, conn.connected_by, conn.connected_at, conn.last_error = MarketplaceConnection.Status.ACTIVE, user, now, ""
+    conn.is_sandbox = is_sandbox
+    conn.api_key = api_key.strip()
+    conn.access_token = tokens.access_token
+    conn.refresh_token = tokens.refresh_token
+    conn.token_expires_at = now + timedelta(seconds=tokens.expires_in) if tokens.expires_in else None
+    conn.ship_from_country = conn.ship_from_country or ("CN" if platform == "cjdropshipping" else "ES")
+    if platform == "bigbuy" and not conn.payment_method:
+        conn.payment_method = "moneybox"
+    conn.save()
+    Supplier.objects.update_or_create(
+        client=client, name=adapter_cls.label,
+        defaults={"source": platform, "connection": conn, "is_active": True, "verification_status": "verified",
+                  "store_url": {"cjdropshipping": "https://cjdropshipping.com", "bigbuy": "https://www.bigbuy.eu"}.get(platform, "")})
+    audit.record("connection.connect", conn, actor=user)
+    return conn
+
+
+def import_supplier_product(conn, product_id, *, markup=Decimal("2.5"), variant_refs=None, publish=False, user=None):
+    """Create catalogue products (one per supplier variant) with a primary supplier offer."""
+    from django.utils.text import slugify
+
+    from apps.products.models import Listing, Product, SupplierOffer
+    from apps.suppliers.models import Supplier
+
+    adapter = get_adapter(conn)
+    sp = adapter.fetch_product(str(product_id).strip())
+    supplier = Supplier.objects.filter(client=conn.client, connection=conn).first()
+    created = []
+    variants = [v for v in sp.variants if not variant_refs or v.ref in variant_refs][:25]
+    if not variants:
+        raise AdapterError("That product has no variants to import.")
+    for i, v in enumerate(variants, 1):
+        base_sku = f"{conn.platform[:2].upper()}-{slugify(sp.product_id)[:14]}".upper()
+        sku = base_sku if len(variants) == 1 else f"{base_sku}-{i}"
+        if Product.objects.filter(client=conn.client, sku=sku).exists():
+            continue
+        price = (v.cost * markup).quantize(Decimal("1")) - Decimal("0.01") if v.cost else None
+        name = sp.name if len(variants) == 1 or v.name == sp.name else f"{sp.name} — {v.name}"
+        p = Product.objects.create(client=conn.client, sku=sku, name=name[:255], description=sp.description,
+                                   image_urls=[v.image] + sp.images if v.image else sp.images, selling_price=price,
+                                   currency="USD" if sp.currency == "USD" else sp.currency,
+                                   status=Product.Status.ACTIVE if publish else Product.Status.RESEARCH)
+        SupplierOffer.objects.create(client=conn.client, product=p, supplier=supplier, supplier_product_ref=v.ref,
+                                     purchase_cost=v.cost, shipping_cost=Decimal("0"), currency=sp.currency,
+                                     is_primary=True, last_checked_at=timezone.now())
+        if publish and price:
+            Listing.objects.create(client=conn.client, product=p, channel="bizzangu_store", price=price,
+                                   currency=p.currency, status=Listing.Status.ACTIVE)
+        created.append(p)
+    audit.record("supplier.import", conn, actor=user, summary=f"Imported {len(created)} product(s) from {conn.get_platform_display()} {product_id}")
+    return created
 
 
 def consume_state(state_value, platform, user=None):
@@ -207,6 +275,10 @@ def _import_order(conn, n, run):
                     payload={"title": line.title, "sku": line.sku})
         record_initial_status(order, source=source, note=f"Imported from {conn.get_platform_display()} "
                                                          f"(channel status: {n.raw_status or n.status})")
+        if order.status == OrderStatus.PAID:
+            from apps.procurement.services import on_order_paid
+
+            on_order_paid(order)
     return "created"
 
 

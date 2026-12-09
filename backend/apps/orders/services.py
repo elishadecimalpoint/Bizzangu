@@ -49,6 +49,10 @@ def transition(order: Order, new_status: str, *, user=None, note="", source="use
                                       changed_by=user, source=source, note=note)
     audit.record("order.status", order, actor=user, changes={"status": {"from": current, "to": target}},
                  summary=f"{order.reference}: {current.label} → {target.label}")
+    if target == OrderStatus.PAID:
+        from apps.procurement.services import on_order_paid
+
+        on_order_paid(order)
     return order
 
 

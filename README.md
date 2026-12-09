@@ -49,6 +49,33 @@ docker-compose.yml   Production stack
 - **Supplier order numbers** recorded on each order line.
 - Every admin action goes into an audit log that can't be changed.
 
+**Automatic supplier purchasing (CJdropshipping and BigBuy)**
+1. The customer pays your price; Bizzangu calculates it on the server.
+2. Once payment is confirmed, Bizzangu asks the supplier for a live quote: goods plus shipping to that exact address.
+3. Safety checks run first. The order goes ahead only if:
+   - the profit is above `PROCUREMENT_MIN_MARGIN`;
+   - today's spending limit for that supplier isn't exceeded;
+   - the address is complete;
+   - the currencies can be compared;
+   - it's a real order, not a demo. Demo orders are never sent to a supplier.
+4. Bizzangu places the order and pays it from your supplier wallet (your CJ balance or BigBuy wallet). Bizzangu's reference is sent as the supplier's order number, so a retry can never create a second order.
+5. Bizzangu pulls the tracking number from the supplier, creates the shipment, marks the order shipped, emails the customer, and updates the marketplace if the order came from one.
+
+Anything that fails a check goes to **Purchasing**, where staff can:
+- see the profit, quote and full timeline;
+- retry, or place the order anyway (managers only);
+- record an order they placed by hand.
+
+Failed supplier calls retry automatically after 5, 15, 60 and 180 minutes. Staff get an email alert when something needs attention.
+
+Setting up a supplier:
+1. Go to Connections → CJdropshipping (or BigBuy) → paste your API key.
+2. Import products by CJ product ID or BigBuy SKU. This brings in each variant's ID and cost.
+3. Place a test order with the supplier's sandbox switched on.
+4. Then switch on **automatic ordering** in that supplier's settings and set a daily spending limit. It starts switched off.
+
+> ⚠️ The CJ and BigBuy connections follow their published APIs but **have not been run against live accounts**. Lines marked `VERIFY` in `backend/apps/connect/adapters/cj.py` and `bigbuy.py` must be checked in each supplier's sandbox first. Keep enough balance in your supplier wallet, or orders will wait unpaid.
+
 **Bizzangu Connect (marketplace integrations)**
 - Each client connects their own accounts through the platform's official authorisation, so no passwords are shared. Tokens are stored encrypted.
 
@@ -59,6 +86,8 @@ docker-compose.yml   Production stack
 | eBay | Built: OAuth, order and inventory import, tracking push, account-deletion handling |
 | Amazon | Built: SP-API order import, shipment confirmation for orders you ship yourself |
 | AliExpress / Alibaba | Placeholders: need approval on each Open Platform first |
+| CJdropshipping | Built: API key connection, live quotes, automatic order and payment, tracking, product import |
+| BigBuy | Built: API key connection, live quotes, automatic orders, tracking (EUR prices, so set `PROCUREMENT_FX_RATES`) |
 | Demo marketplace | Test data for trying the full flow |
 
 > ⚠️ The marketplace integrations follow each platform's published API but **have not been tested against live accounts**. Before a client connects a real account, test each one with that platform's sandbox or development store. Each adapter file starts with its setup steps.
@@ -130,8 +159,8 @@ Website: http://localhost:3000 · Store: http://localhost:3000/store · Dashboar
 For a ready-made demo instead of `seed_demo`, run `python manage.py seed_e2e`. It creates staff login `wesley` / `Demo-pass-2026!`, client login `maple` / `Client-pass-2026!`, discount code `WELCOME10`, shipping zones, UK VAT and a sample invoice. It works in development only.
 
 **Tests**
-- Backend: `cd backend && python manage.py test apps` (55 tests).
-- Browser: with both servers running and `seed_e2e` loaded, run `cd frontend && npx playwright install chromium && npm run test:e2e` (11 end-to-end tests: shopping and checkout, discounts and VAT, two-factor, orders, uploads, invoices, client isolation).
+- Backend: `cd backend && python manage.py test apps` (69 tests, including automatic purchasing against a mocked CJ API).
+- Browser: start the backend with `LOGIN_RATE=1000/minute` and `seed_e2e` loaded, then run `cd frontend && npx playwright install chromium && npm run test:e2e`. That's 13 end-to-end tests: shopping and checkout, discounts and VAT, two-factor, orders, purchasing, uploads, invoices and client isolation.
 - CI runs all of these on every push, plus a PostgreSQL test run, a type check and the production build.
 
 ## Before taking real orders

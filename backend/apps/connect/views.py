@@ -39,8 +39,30 @@ class ConnectionSerializer(serializers.ModelSerializer):
         model = MarketplaceConnection
         fields = ["id", "client", "client_code", "platform", "platform_label", "display_name", "status",
                   "external_account_id", "base_url", "marketplace_ids", "token_expires_at", "connected_by",
-                  "connected_at", "last_synced_at", "last_error", "auto_sync", "is_demo", "has_credentials"]
-        read_only_fields = [f for f in fields if f not in ("display_name", "auto_sync", "marketplace_ids")]
+                  "connected_at", "last_synced_at", "last_error", "auto_sync", "is_demo", "has_credentials",
+                  "is_supplier", "auto_order", "is_sandbox", "daily_spend_limit", "ship_from_country",
+                  "preferred_logistic", "payment_method", "spent_today"]
+        read_only_fields = [f for f in fields if f not in ("display_name", "auto_sync", "marketplace_ids", "auto_order",
+                                                           "daily_spend_limit", "ship_from_country", "preferred_logistic",
+                                                           "payment_method")]
+
+    is_supplier = serializers.SerializerMethodField()
+    spent_today = serializers.SerializerMethodField()
+
+    def get_is_supplier(self, obj):
+        return getattr(REGISTRY.get(obj.platform), "is_supplier", False)
+
+    def get_spent_today(self, obj):
+        if not self.get_is_supplier(obj):
+            return None
+        from apps.procurement.services import _spent_today
+
+        return str(_spent_today(obj))
+
+    def validate_daily_spend_limit(self, v):
+        if v < 0:
+            raise serializers.ValidationError("Must be zero or more.")
+        return v
 
     def get_has_credentials(self, obj):
         return bool(obj.access_token or obj.api_key)
@@ -64,6 +86,8 @@ class StartSerializer(serializers.Serializer):
     platform = serializers.ChoiceField(choices=Platform.choices)
     client = serializers.PrimaryKeyRelatedField(queryset=Client.objects.all(), required=False)
     store_url = serializers.CharField(max_length=255, required=False, allow_blank=True, default="")
+    api_key = serializers.CharField(max_length=300, required=False, allow_blank=True, default="", write_only=True)
+    is_sandbox = serializers.BooleanField(required=False, default=False)
 
 
 # ------------------------------------------------------------------ API views
@@ -93,6 +117,29 @@ class ConnectionViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, mixins
         services.disconnect(conn, request.user)
         return Response(self.get_serializer(conn).data)
 
+    @action(detail=True, methods=["post"], url_path="import-product")
+    def import_product(self, request, pk=None):
+        """Import a supplier product (CJ pid / BigBuy SKU) into the catalogue with its cost and variant IDs."""
+        from decimal import Decimal, InvalidOperation
+
+        conn = self.get_object()
+        if not getattr(REGISTRY.get(conn.platform), "is_supplier", False):
+            return Response({"detail": "Only supplier connections can import products."}, status=400)
+        try:
+            markup = Decimal(str(request.data.get("markup") or "2.5"))
+        except InvalidOperation:
+            return Response({"markup": "Enter a number, e.g. 2.5"}, status=400)
+        if not (Decimal("1") <= markup <= Decimal("10")):
+            return Response({"markup": "Use a markup between 1 and 10."}, status=400)
+        try:
+            products = services.import_supplier_product(conn, request.data.get("product_id", ""), markup=markup,
+                                                        variant_refs=request.data.get("variant_refs") or None,
+                                                        publish=bool(request.data.get("publish")), user=request.user)
+        except AdapterError as exc:
+            return Response({"detail": str(exc)}, status=400)
+        return Response({"created": [{"id": p.id, "sku": p.sku, "name": p.name, "selling_price": str(p.selling_price or "")}
+                                     for p in products]}, status=201)
+
     @action(detail=True, methods=["get"], url_path="sync-history")
     def sync_history(self, request, pk=None):
         runs = self.get_object().sync_runs.all()[:50]
@@ -120,6 +167,7 @@ class PlatformListView(APIView):
             available = adapter.auth_type != "unavailable" and adapter.is_configured()
             rows.append({
                 "platform": key, "label": adapter.label, "role": "sales" if key in SALES_PLATFORMS else "sourcing",
+                "auto_order": getattr(adapter, "supports_auto_order", False),
                 "available": available, "auth_type": adapter.auth_type,
                 "reason": "" if available else (adapter.unavailable_reason or "App credentials not configured yet."),
                 "supports": {"orders": adapter.supports_orders, "listings": adapter.supports_listings,
@@ -140,6 +188,10 @@ class StartConnectionView(APIView):
         if client is None or not can_access_client(user, client):
             return Response({"detail": "Choose a client you have access to."}, status=status.HTTP_403_FORBIDDEN)
         try:
+            if REGISTRY[s.validated_data["platform"]].auth_type == "api_key":
+                conn = services.connect_supplier(user=user, client=client, platform=s.validated_data["platform"],
+                                                 api_key=s.validated_data["api_key"], is_sandbox=s.validated_data["is_sandbox"])
+                return Response({"connection": ConnectionSerializer(conn).data}, status=status.HTTP_201_CREATED)
             url, conn = services.start_authorisation(user=user, client=client, platform=s.validated_data["platform"],
                                                      store_url=s.validated_data["store_url"])
         except (NotSupported, AdapterError) as exc:

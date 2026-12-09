@@ -47,6 +47,21 @@ class MarketplaceConnection(TenantModel):
     auto_sync = models.BooleanField(default=True)
     is_demo = models.BooleanField(default=False)
 
+    # --- Automatic purchasing (supplier connections such as CJ / BigBuy) ---
+    auto_order = models.BooleanField(
+        default=False,
+        help_text="Supplier connections: place and pay supplier orders automatically once a customer has paid. "
+                  "Sales connections: send this channel's paid orders to automatic purchasing.")
+    is_sandbox = models.BooleanField(default=False, help_text="Use the supplier's test mode where available")
+    daily_spend_limit = models.DecimalField(max_digits=12, decimal_places=2, default=300,
+                                            help_text="Automatic orders stop for the day once this much has been spent")
+    ship_from_country = models.CharField(max_length=2, blank=True, default="CN",
+                                         help_text="Warehouse country to ship from (CJ: CN, US, DE…)")
+    preferred_logistic = models.CharField(max_length=80, blank=True,
+                                          help_text="Preferred shipping method name; empty = cheapest available")
+    payment_method = models.CharField(max_length=40, blank=True, default="",
+                                      help_text="BigBuy: payment method for orders, e.g. moneybox (wallet)")
+
     class Meta:
         ordering = ["platform", "display_name"]
         constraints = [

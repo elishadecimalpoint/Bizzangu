@@ -7,6 +7,8 @@ class Supplier(TenantModel):
     class Source(models.TextChoices):
         ALIBABA = "alibaba", "Alibaba.com"
         ALIEXPRESS = "aliexpress", "AliExpress"
+        CJ = "cjdropshipping", "CJdropshipping"
+        BIGBUY = "bigbuy", "BigBuy"
         DIRECT = "direct", "Direct manufacturer / wholesaler"
         OTHER = "other", "Other"
 
@@ -18,6 +20,9 @@ class Supplier(TenantModel):
 
     name = models.CharField(max_length=200)
     source = models.CharField(max_length=16, choices=Source.choices, default=Source.OTHER)
+    connection = models.ForeignKey("connect.MarketplaceConnection", null=True, blank=True, on_delete=models.SET_NULL,
+                                   related_name="suppliers",
+                                   help_text="API connection used to place orders automatically (CJ, BigBuy)")
     store_url = models.URLField(blank=True)
     external_supplier_id = models.CharField(max_length=100, blank=True)
     country = models.CharField(max_length=2, blank=True, help_text="Country of origin (ISO code)")

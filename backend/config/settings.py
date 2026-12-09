@@ -53,6 +53,7 @@ INSTALLED_APPS = [
     "apps.finance",
     "apps.sourcing",
     "apps.cms",
+    "apps.procurement",
 ]
 
 MIDDLEWARE = [
@@ -137,7 +138,7 @@ REST_FRAMEWORK = {
     "DEFAULT_PAGINATION_CLASS": "apps.core.pagination.StandardPagination",
     "PAGE_SIZE": 50,
     "DEFAULT_THROTTLE_CLASSES": ["rest_framework.throttling.UserRateThrottle"],
-    "DEFAULT_THROTTLE_RATES": {"user": "2000/hour", "login": "10/minute", "password_reset": "5/hour", "password_reset_confirm": "20/hour", "public_form": "10/hour",
+    "DEFAULT_THROTTLE_RATES": {"user": "2000/hour", "login": os.environ.get("LOGIN_RATE", "10/minute"), "password_reset": "5/hour", "password_reset_confirm": "20/hour", "public_form": "10/hour",
                                "checkout": "30/hour", "tracking": "60/hour"},
 }
 
@@ -182,6 +183,17 @@ EMAIL_HOST_PASSWORD = os.environ.get("EMAIL_HOST_PASSWORD", "")
 EMAIL_USE_TLS = env_bool("EMAIL_USE_TLS", True)
 DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", "Bizzangu <no-reply@localhost>")
 ENQUIRY_NOTIFY_EMAILS = [e for e in os.environ.get("ENQUIRY_NOTIFY_EMAILS", "").split(",") if e]
+
+# --- Automatic supplier purchasing ---
+# Master switch. Each supplier connection also has its own "automatic ordering" switch (off by default).
+PROCUREMENT_AUTO = env_bool("PROCUREMENT_AUTO", True)
+# Minimum profit (in the store currency) an order must leave after supplier cost, or it waits for review.
+PROCUREMENT_MIN_MARGIN = os.environ.get("PROCUREMENT_MIN_MARGIN", "1.00")
+# Exchange rates for comparing supplier and customer currencies, e.g. {"EUR_USD": "1.08"}.
+import json as _json  # noqa: E402
+
+PROCUREMENT_FX_RATES = _json.loads(os.environ.get("PROCUREMENT_FX_RATES", "{}") or "{}")
+PROCUREMENT_ALERT_EMAILS = [e for e in os.environ.get("PROCUREMENT_ALERT_EMAILS", "").split(",") if e]
 
 # --- Background worker ---
 SYNC_INTERVAL_MINUTES = int(os.environ.get("SYNC_INTERVAL_MINUTES", "15"))

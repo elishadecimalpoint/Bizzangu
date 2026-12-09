@@ -11,7 +11,7 @@ import { Loading } from "./ui";
 type NavItem = { href: string; label: string; staffOnly?: boolean; adminOnly?: boolean; roles?: string[] };
 const ICONS: Record<string, string> = {
   "/": "M3 12l9-8 9 8M5 10v10h5v-6h4v6h5V10", "/orders": "M6 2h12l2 4H4l2-4zM4 6h16v14H4V6zm5 4h6",
-  "/products": "M21 8l-9-5-9 5 9 5 9-5zM3 8v8l9 5 9-5V8", "/suppliers": "M3 21h18M5 21V8l7-5 7 5v13M9 21v-6h6v6",
+  "/products": "M21 8l-9-5-9 5 9 5 9-5zM3 8v8l9 5 9-5V8", "/purchasing": "M3 3h2l2.5 12h11l2-8H6.2M9 20a1 1 0 100-2 1 1 0 000 2zm9 0a1 1 0 100-2 1 1 0 000 2zM14 3v6m-3-3h6", "/suppliers": "M3 21h18M5 21V8l7-5 7 5v13M9 21v-6h6v6",
   "/sourcing": "M11 4a7 7 0 100 14 7 7 0 000-14zm10 17l-5-5", "/customers": "M16 20v-2a4 4 0 00-8 0v2M12 11a3 3 0 100-6 3 3 0 000 6z",
   "/support": "M21 12a9 9 0 01-13.5 7.8L3 21l1.2-4.5A9 9 0 1121 12z", "/store": "M3 9l2-5h14l2 5M3 9h18v11H3V9zm6 11v-6h6v6",
   "/connect": "M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1",
@@ -23,7 +23,7 @@ const ICONS: Record<string, string> = {
 const NAV: { group: string; items: NavItem[] }[] = [
   { group: "Overview", items: [{ href: "/", label: "Dashboard" }] },
   { group: "Operations", items: [
-    { href: "/orders", label: "Orders" }, { href: "/products", label: "Products" }, { href: "/suppliers", label: "Suppliers" },
+    { href: "/orders", label: "Orders" }, { href: "/purchasing", label: "Purchasing" }, { href: "/products", label: "Products" }, { href: "/suppliers", label: "Suppliers" },
     { href: "/sourcing", label: "Sourcing" }, { href: "/customers", label: "Customers" }, { href: "/support", label: "Support" },
   ] },
   { group: "Business", items: [

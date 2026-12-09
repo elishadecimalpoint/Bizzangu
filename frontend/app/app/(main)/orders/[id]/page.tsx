@@ -76,6 +76,8 @@ export default function OrderDetail({ params }: { params: Promise<{ id: string }
             </dl>
           </section>
 
+          <SupplierOrders orderId={o.id} />
+
           <section className="card p-5">
             <div className="flex items-center justify-between">
               <h2 className="font-semibold text-ink">Shipments</h2>
@@ -194,4 +196,27 @@ function SupplierRef({ orderId, item, canWrite, onSaved }: { orderId: number; it
   return item.supplier_order_ref
     ? <button disabled={!canWrite} onClick={() => setEditing(true)} className="font-mono text-xs text-ink hover:text-royal">{item.supplier_order_ref}</button>
     : canWrite ? <button onClick={() => setEditing(true)} className="text-xs font-semibold text-royal">+ Add</button> : <span className="text-slate-400">—</span>;
+}
+
+
+function SupplierOrders({ orderId }: { orderId: number }) {
+  const [rows, setRows] = useState<any[] | null>(null);
+  useEffect(() => { api(`/api/purchase-orders/?order=${orderId}`).then((d) => setRows(d.results)).catch(() => setRows([])); }, [orderId]);
+  if (!rows || rows.length === 0) return null;
+  return (
+    <section className="card p-5">
+      <div className="flex items-center justify-between"><h2 className="font-semibold text-ink">Supplier orders</h2>
+        <Link href={appHref("/purchasing")} className="text-sm font-semibold text-royal">Purchasing →</Link></div>
+      <ul className="mt-3 divide-y divide-slate-100">
+        {rows.map((po) => (
+          <li key={po.id} className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm">
+            <div><p className="font-medium">{po.supplier_name || "No supplier"} · <span className="font-mono">{po.reference}</span>{po.automatic && <span className="badge ml-2 bg-royal-50 text-royal">⚡ auto</span>}</p>
+              <p className="text-xs text-slate-500">{po.supplier_order_id ? `Supplier order ${po.supplier_order_id}` : po.review_reason || po.last_error || "Not placed yet"}</p></div>
+            <div className="text-right"><span className="badge bg-cloud text-ink">{po.status_label}</span>
+              {po.margin != null && <p className="mt-1 text-xs text-slate-500">Profit {money(po.margin, po.revenue_currency)}</p>}</div>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
 }
