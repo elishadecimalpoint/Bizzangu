@@ -138,6 +138,10 @@ REST_FRAMEWORK = {
     "DEFAULT_PAGINATION_CLASS": "apps.core.pagination.StandardPagination",
     "PAGE_SIZE": 50,
     "DEFAULT_THROTTLE_CLASSES": ["rest_framework.throttling.UserRateThrottle"],
+    # Rate limits key on the client IP. Caddy is the one proxy in front and it replaces any
+    # X-Forwarded-For sent by the client, so only its last entry can be trusted. Without this,
+    # a client could send a different fake X-Forwarded-For on every request and dodge the limits.
+    "NUM_PROXIES": int(os.environ.get("TRUSTED_PROXY_COUNT", "1")),
     "DEFAULT_THROTTLE_RATES": {"user": "2000/hour", "login": os.environ.get("LOGIN_RATE", "10/minute"), "password_reset": "5/hour", "password_reset_confirm": "20/hour", "public_form": "10/hour",
                                "checkout": "30/hour", "tracking": "60/hour"},
 }
