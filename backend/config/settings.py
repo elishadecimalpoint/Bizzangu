@@ -147,6 +147,14 @@ REST_FRAMEWORK = {
 }
 
 # Session / cookie security (session-based auth for the Next.js frontend).
+# Shared by all Gunicorn workers (rate limits must count across workers).
+CACHES = {
+    "default": {
+        "BACKEND": "django.core.cache.backends.db.DatabaseCache",
+        "LOCATION": "bizzangu_cache",
+    }
+}
+
 SESSION_COOKIE_HTTPONLY = True
 SESSION_COOKIE_SAMESITE = "Lax"
 CSRF_COOKIE_SAMESITE = "Lax"
