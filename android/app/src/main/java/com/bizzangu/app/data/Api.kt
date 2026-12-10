@@ -106,16 +106,19 @@ class Api(ctx: Context, name: String, private val baseUrl: () -> String) {
     }
 }
 
-/** Cookies saved to SharedPreferences so sign-ins survive app restarts. */
+/** Cookies saved (encrypted with a Keystore key) so sign-ins survive app restarts. */
 private class PersistentCookieJar(ctx: Context, name: String) : CookieJar {
-    private val prefs = ctx.getSharedPreferences("cookies_$name", Context.MODE_PRIVATE)
+    private val prefs = ctx.getSharedPreferences("cookies_v2_$name", Context.MODE_PRIVATE)
     private val cookies = mutableMapOf<String, Cookie>()
 
     init {
+        // Remove the old unencrypted store from earlier versions.
+        ctx.getSharedPreferences("cookies_$name", Context.MODE_PRIVATE).edit().clear().apply()
         prefs.all.forEach { (key, value) ->
             val parts = key.split("|", limit = 2)
             val url = "https://${parts[0]}/".toHttpUrlOrNull()
-            val c = if (url != null && value is String) Cookie.parse(url, value) else null
+            val plain = (value as? String)?.let { SecureStore.decrypt(it) }
+            val c = if (url != null && plain != null) Cookie.parse(url, plain) else null
             if (c != null && c.expiresAt > System.currentTimeMillis()) cookies[key] = c
         }
     }
@@ -128,7 +131,7 @@ private class PersistentCookieJar(ctx: Context, name: String) : CookieJar {
             if (c.expiresAt < System.currentTimeMillis()) {
                 this.cookies.remove(key); edit.remove(key)
             } else {
-                this.cookies[key] = c; edit.putString(key, c.toString())
+                this.cookies[key] = c; edit.putString(key, SecureStore.encrypt(c.toString()))
             }
         }
         edit.apply()

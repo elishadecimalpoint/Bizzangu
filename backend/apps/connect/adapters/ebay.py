@@ -12,11 +12,14 @@ Verify every endpoint against the sandbox before going live.
 """
 import base64
 import hashlib
+import json
+import logging
 from datetime import datetime, timezone as dt_tz
 from decimal import Decimal
 from urllib.parse import urlencode
 
 import requests
+from django.core.cache import cache
 
 from apps.orders.models import OrderStatus
 
@@ -185,3 +188,49 @@ class EbayAdapter(BaseAdapter):
     def challenge_response(cls, challenge_code: str, endpoint_url: str) -> str:
         token = cls.config().get("verification_token", "")
         return hashlib.sha256((challenge_code + token + endpoint_url).encode()).hexdigest()
+
+    # ---- notification signatures ----
+    @classmethod
+    def _app_token(cls) -> str:
+        token = cache.get("ebay-app-token")
+        if token:
+            return token
+        resp = requests.post(f"{cls.hosts()['api']}/identity/v1/oauth2/token", headers=cls._basic(), timeout=20,
+                             data={"grant_type": "client_credentials", "scope": "https://api.ebay.com/oauth/api_scope"})
+        resp.raise_for_status()
+        data = resp.json()
+        cache.set("ebay-app-token", data["access_token"], max(60, int(data.get("expires_in", 7200)) - 300))
+        return data["access_token"]
+
+    @classmethod
+    def _public_key(cls, kid: str) -> str:
+        pem = cache.get(f"ebay-pubkey:{kid}")
+        if pem:
+            return pem
+        resp = requests.get(f"{cls.hosts()['api']}/commerce/notification/v1/public_key/{kid}",
+                            headers={"Authorization": f"Bearer {cls._app_token()}"}, timeout=20)
+        resp.raise_for_status()
+        pem = resp.json()["key"]
+        begin, end = "-----BEGIN PUBLIC KEY-----", "-----END PUBLIC KEY-----"
+        if begin in pem and "\n" not in pem:  # eBay may send the key on one line
+            pem = pem.replace(begin, begin + "\n").replace(end, "\n" + end)
+        cache.set(f"ebay-pubkey:{kid}", pem, 3600)
+        return pem
+
+    @classmethod
+    def verify_webhook(cls, request, connection=None) -> bool:
+        """eBay signs each notification (X-EBAY-SIGNATURE) with an ECDSA key we fetch by its id."""
+        from cryptography.hazmat.primitives import hashes, serialization
+        from cryptography.hazmat.primitives.asymmetric import ec
+
+        header = request.headers.get("X-EBAY-SIGNATURE", "")
+        if not header or not cls.is_configured():
+            return False
+        try:
+            info = json.loads(base64.b64decode(header))
+            key = serialization.load_pem_public_key(cls._public_key(info["kid"]).encode())
+            key.verify(base64.b64decode(info["signature"]), request.body, ec.ECDSA(hashes.SHA1()))
+            return True
+        except Exception as exc:  # invalid signature, unknown key, or eBay unreachable
+            logging.getLogger(__name__).warning("eBay notification signature not verified: %s", exc)
+            return False

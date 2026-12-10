@@ -95,10 +95,17 @@ class LoginView(ShopperView):
     throttle_scope = "login"
 
     def post(self, request):
+        from apps.accounts import security
+
         email = str(request.data.get("email", "")).strip().lower()
+        if security.account_locked(f"shopper:{email}"):
+            return Response({"detail": f"Too many failed attempts. Try again in {security.LOCKOUT_SECONDS // 60} minutes, "
+                                       "or reset your password."}, status=429)
         sh = ShopperAccount.objects.select_related("customer").filter(email__iexact=email, is_active=True).first()
         if sh is None or not sh.check_password(str(request.data.get("password", ""))):
+            security.record_failure(f"shopper:{email}")
             return Response({"detail": "Email or password is incorrect."}, status=400)
+        security.clear_failures(f"shopper:{email}")
         _login(request, sh)
         return Response(shopper_payload(sh))
 

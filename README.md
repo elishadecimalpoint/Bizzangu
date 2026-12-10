@@ -42,6 +42,11 @@ docker-compose.yml   Production stack
 - Finance shows profit and loss for each currency separately, plus expenses and agency invoices (with automatic overdue marking).
 - Website enquiries flow in as leads, with a hidden spam trap and rate limiting.
 - **Two-factor sign-in** (authenticator app, QR setup, recovery codes), password reset by email, and password change. Two-factor can't be skipped through the Django admin.
+- **Sign-in protection:** rate limits shared across all server workers, accounts paused for 15 minutes after 10 failed attempts from any address (staff and shoppers), each authenticator code usable only once, five wrong codes restarts sign-in, and staff sessions expire after 12 hours.
+- **Django admin:** password-only admin sign-in is off, so staff sign in through the app with two-factor and then open `/admin`. Set `ADMIN_ALLOWED_IPS` to hide `/admin` from every other address.
+- **Webhooks:** Paystack and Shopify signatures are checked, and eBay notifications are verified with eBay's public key. Unsigned notifications are stored for review but never acted on, and they're rate limited.
+- **Server:** debug mode is off unless explicitly turned on. Caddy adds security headers, caps uploads at 15 MB, and serves uploaded files with a locked-down content policy. A dependency scan (`npm audit`, `pip-audit`) is clean.
+- **Android:** sign-in cookies are encrypted with a key held in the Android Keystore, release builds use HTTPS only, and the payment screen loads only HTTPS pages.
 - **Charts:** revenue over 7, 30 or 90 days, orders by channel, and top products.
 - **CSV exports** of orders, order lines, products, customers, suppliers, expenses and invoices, protected against spreadsheet formula injection.
 - **Invoice PDFs** and a secret link where clients can view an invoice and pay it by card (Paystack).
@@ -175,7 +180,7 @@ Every push to `main` that changes `android/` builds the app on GitHub Actions an
 - To work on it locally, open `android/` in Android Studio.
 
 **Tests**
-- Backend: `cd backend && python manage.py test apps` (75 tests, including automatic purchasing against a mocked CJ API and manual purchasing by supplier link).
+- Backend: `cd backend && python manage.py test apps` (88 tests, including automatic purchasing against a mocked CJ API and manual purchasing by supplier link).
 - Browser: start the backend with `LOGIN_RATE=1000/minute` and `seed_e2e` loaded, then run `cd frontend && npx playwright install chromium && npm run test:e2e`. That's 13 end-to-end tests: shopping and checkout, discounts and VAT, two-factor, orders, purchasing, uploads, invoices and client isolation.
 - CI runs all of these on every push, plus a PostgreSQL test run, a type check and the production build.
 

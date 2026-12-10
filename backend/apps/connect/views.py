@@ -282,12 +282,19 @@ class WebhookView(View):
         valid = get_adapter_class(platform).verify_webhook(request, conn)
         if platform == "shopify" and not valid:
             return JsonResponse({"ok": False}, status=401)
+        if not valid:
+            # Unsigned notifications are kept for review but never acted on, and are rate limited
+            # so nobody can fill the database with fake events.
+            from apps.accounts import security
+            if security.rate_limited(f"webhook-unverified:{security.client_ip(request)}", 30, 3600):
+                return JsonResponse({"ok": False}, status=429)
         event, created = WebhookEvent.objects.get_or_create(
             platform=platform, event_id=event_id,
             defaults={"connection": conn, "topic": topic, "signature_valid": valid, "payload": payload})
         if not created:
             return JsonResponse({"ok": True, "duplicate": True})
-        self.handle_privacy(platform, topic, payload, conn, event)
+        if valid:
+            self.handle_privacy(platform, topic, payload, conn, event)
         return JsonResponse({"ok": True}, status=200 if valid or platform == "ebay" else 401)
 
     @staticmethod

@@ -16,6 +16,7 @@ jobs:
         options: --health-cmd pg_isready --health-interval 5s --health-retries 10
     defaults: { run: { working-directory: backend } }
     env:
+      DJANGO_DEBUG: "true"         # development/test mode (production defaults to off)
       POSTGRES_DB: bizzangu
       POSTGRES_USER: bizzangu
       POSTGRES_PASSWORD: bizzangu
@@ -41,14 +42,28 @@ jobs:
       - name: Stylesheet compiled
         run: test "$(cat .next/static/css/*.css | wc -c)" -gt 10000
 
+  deploy-config:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate Caddyfile
+        run: |
+          docker run --rm -e ROOT_DOMAIN=example.com -e ACME_EMAIL=ops@example.com \
+            -v "$PWD/deploy/Caddyfile:/etc/caddy/Caddyfile:ro" caddy:2 \
+            caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+      - name: Validate docker-compose.yml
+        run: cp .env.production.example .env && docker compose config -q
+
   e2e:
     runs-on: ubuntu-24.04
     needs: [backend, frontend]
     env:
+      DJANGO_DEBUG: "true"
       STORE_SHOW_DEMO: "true"
       STORE_SIMULATED_CHECKOUT: "true"
       CSRF_TRUSTED_ORIGINS: http://localhost:3000
       LOGIN_RATE: 1000/minute      # the browser tests sign in many times a minute
+      LOGIN_LOCKOUT_ATTEMPTS: "1000"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

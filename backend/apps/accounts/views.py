@@ -21,6 +21,8 @@ from apps.core.permissions import RoleWritePermission
 from apps.core.tenancy import accessible_client_ids
 from apps.core.viewsets import AuditedModelViewSet
 
+from . import security
+
 from . import twofactor
 from .models import CLIENT_ROLES, Role, User
 
@@ -97,6 +99,7 @@ class StaffUserViewSet(AuditedModelViewSet):
         return qs.filter(client_id__in=accessible_client_ids(user), client_id=user.client_id)
 
 
+
 class LoginSerializer(serializers.Serializer):
     username = serializers.CharField()
     password = serializers.CharField(write_only=True)
@@ -120,15 +123,25 @@ class LoginView(APIView):
     def post(self, request):
         s = LoginSerializer(data=request.data)
         s.is_valid(raise_exception=True)
+        username = s.validated_data["username"]
+        if security.account_locked(username):
+            audit.record("auth.login_locked", summary=f"username={username} ip={security.client_ip(request)}")
+            return Response({"detail": f"Too many failed attempts for this account. Try again in {security.LOCKOUT_SECONDS // 60} minutes."},
+                            status=status.HTTP_429_TOO_MANY_REQUESTS)
         user = authenticate(request, **s.validated_data)
         if user is None or not user.is_active:
-            audit.record("auth.login_failed", summary=f"username={s.validated_data['username']}")
+            security.record_failure(username)
+            audit.record("auth.login_failed", summary=f"username={username} ip={security.client_ip(request)}")
             return Response({"detail": "Invalid username or password."}, status=status.HTTP_400_BAD_REQUEST)
         if user.totp_enabled:
+            request.session.cycle_key()
             request.session["pending_2fa_user"] = user.pk
             request.session["pending_2fa_at"] = int(time.time())
+            request.session["pending_2fa_failures"] = 0
             return Response({"two_factor_required": True})
+        security.clear_failures(username)
         login(request, user)
+        request.session.set_expiry(settings.STAFF_SESSION_HOURS * 3600)
         audit.record("auth.login", user, actor=user, client=user.client)
         return Response(UserSerializer(user, context={"request": request}).data)
 
@@ -147,10 +160,21 @@ class LoginVerifyView(APIView):
             return Response({"detail": "Your sign-in expired. Please enter your password again."}, status=400)
         user = User.objects.filter(pk=uid, is_active=True).first()
         code = str(request.data.get("code", ""))
-        if user is None or not (twofactor.verify_code(user.totp_secret, code) or twofactor.use_recovery_code(user, code)):
+        if user is None or not (twofactor.verify_code(user.totp_secret, code, user_id=user.pk) or twofactor.use_recovery_code(user, code)):
             audit.record("auth.2fa_failed", user, actor=user)
+            failures = request.session.get("pending_2fa_failures", 0) + 1
+            if user is not None:
+                security.record_failure(user.username)
+            if failures >= 5:
+                for k in ("pending_2fa_user", "pending_2fa_at", "pending_2fa_failures"):
+                    request.session.pop(k, None)
+                return Response({"detail": "Too many wrong codes. Please sign in again."}, status=400)
+            request.session["pending_2fa_failures"] = failures
             return Response({"detail": "That code is not valid. Try the latest code from your app."}, status=400)
+        security.clear_failures(user.username)
         login(request, user)
+        request.session.set_expiry(settings.STAFF_SESSION_HOURS * 3600)
+        request.session.pop("pending_2fa_failures", None)
         request.session["2fa_ok"] = True
         request.session.pop("pending_2fa_user", None)
         audit.record("auth.login", user, actor=user, client=user.client, summary="with two-factor")

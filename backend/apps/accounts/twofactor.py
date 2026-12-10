@@ -26,11 +26,30 @@ def qr_svg_data_uri(uri: str) -> str:
     return "data:image/svg+xml;base64," + base64.b64encode(buf.getvalue()).decode()
 
 
-def verify_code(secret: str, code: str) -> bool:
+def verify_code(secret: str, code: str, user_id=None) -> bool:
+    """Checks a 6-digit code (one step of clock drift allowed). With user_id, each code
+    can only be used once, so a code seen over someone's shoulder can't be replayed."""
+    import time
+
+    from django.core.cache import cache
+
     code = (code or "").replace(" ", "").strip()
     if not secret or not code.isdigit() or len(code) != 6:
         return False
-    return pyotp.TOTP(secret).verify(code, valid_window=1)
+    totp = pyotp.TOTP(secret)
+    now = int(time.time())
+    for offset in (0, -1, 1):
+        at = now + offset * totp.interval
+        if secrets.compare_digest(totp.at(at), code):
+            if user_id is None:
+                return True
+            step = at // totp.interval
+            key = f"totp-last:{user_id}"
+            if cache.get(key, -1) >= step:
+                return False
+            cache.set(key, step, 300)
+            return True
+    return False
 
 
 def _hash(code: str) -> str:

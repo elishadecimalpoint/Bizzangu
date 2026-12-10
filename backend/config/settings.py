@@ -18,7 +18,8 @@ def env_bool(name, default=False):
 
 
 SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "dev-only-insecure-key-change-me")
-DEBUG = env_bool("DJANGO_DEBUG", True)
+# Off unless explicitly turned on, so a forgotten setting can never expose debug pages in production.
+DEBUG = env_bool("DJANGO_DEBUG", False)
 ALLOWED_HOSTS = [h for h in os.environ.get("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1").split(",") if h]
 CSRF_TRUSTED_ORIGINS = [o for o in os.environ.get("CSRF_TRUSTED_ORIGINS", "").split(",") if o]
 
@@ -67,6 +68,7 @@ MIDDLEWARE = [
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "apps.core.middleware.RequestContextMiddleware",
     "apps.accounts.middleware.TwoFactorEnforcementMiddleware",
+    "apps.accounts.middleware.AdminAccessMiddleware",
 ]
 
 ROOT_URLCONF = "config.urls"
@@ -147,6 +149,16 @@ REST_FRAMEWORK = {
 }
 
 # Session / cookie security (session-based auth for the Next.js frontend).
+# --- Sign-in protection ---
+TRUSTED_PROXY_COUNT = int(os.environ.get("TRUSTED_PROXY_COUNT", "1"))
+LOGIN_LOCKOUT_ATTEMPTS = int(os.environ.get("LOGIN_LOCKOUT_ATTEMPTS", "10"))   # failed tries per account…
+LOGIN_LOCKOUT_MINUTES = int(os.environ.get("LOGIN_LOCKOUT_MINUTES", "15"))     # …before it is paused this long
+STAFF_SESSION_HOURS = int(os.environ.get("STAFF_SESSION_HOURS", "12"))         # staff are signed out after this
+# Django admin: password-only admin sign-in is off; staff sign in through the app (with two-factor)
+# and then open /admin. ADMIN_ALLOWED_IPS (comma-separated IPs or ranges) hides /admin from everyone else.
+ADMIN_PASSWORD_LOGIN = env_bool("ADMIN_PASSWORD_LOGIN", False)
+ADMIN_ALLOWED_IPS = [i.strip() for i in os.environ.get("ADMIN_ALLOWED_IPS", "").split(",") if i.strip()]
+
 # Shared by all Gunicorn workers (rate limits must count across workers).
 CACHES = {
     "default": {

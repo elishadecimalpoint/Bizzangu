@@ -8,13 +8,24 @@
 	header {
 		Strict-Transport-Security "max-age=31536000; includeSubDomains"
 		X-Content-Type-Options nosniff
+		X-Frame-Options SAMEORIGIN
+		Referrer-Policy strict-origin-when-cross-origin
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), usb=(), interest-cohort=()"
+		Content-Security-Policy "frame-ancestors 'self'; base-uri 'self'; object-src 'none'"
 		-Server
+		-X-Powered-By
+	}
+	# Largest upload accepted (product images, attachments).
+	request_body {
+		max_size 15MB
 	}
 	# Django: API, admin, its static files, and payment/marketplace webhooks.
 	# Uploaded product images and blog covers, served straight from disk.
 	handle_path /media/* {
 		root * /srv/media
 		header Cache-Control "public, max-age=604800"
+		# Uploaded files are only ever shown as images: never run them as pages or scripts.
+		header Content-Security-Policy "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox"
 		file_server
 	}
 	@django path /api/* /admin/* /static/*
